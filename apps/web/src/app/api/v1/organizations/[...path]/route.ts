@@ -33,6 +33,9 @@ const routes: Record<string, RegExp[]> = {
     new RegExp(
       `^${UUID}/projects/${UUID}/environments/${UUID}/deployments/${UUID}/rollback$`,
     ),
+    new RegExp(
+      `^${UUID}/projects/${UUID}/environments/${UUID}/deployments/${UUID}/redeploy$`,
+    ),
     new RegExp(`^${UUID}/projects/${UUID}/builds/validate$`),
   ],
   PATCH: [new RegExp(`^${UUID}/projects/${UUID}$`)],

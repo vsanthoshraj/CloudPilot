@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: cloudpilot-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudpilot-worker
+  template:
+    metadata:
+      labels:
+        app: cloudpilot-worker
+    spec:
+      serviceAccountName: cloudpilot-control-plane
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: worker
+          image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/cloudpilot-api:GIT_SHA
+          workingDir: /srv/worker
+          command:
+            [
+              "celery",
+              "-A",
+              "worker:app",
+              "worker",
+              "-B",
+              "--schedule=/tmp/beat",
+              "--loglevel=INFO",
+              "--concurrency=2",
+            ]
+          envFrom:
+            - secretRef:
+                name: cloudpilot-secrets
+          env:
+            - name: PYTHONPATH
+              value: "/srv/api"
+            - name: BUILDER_URL
+              value: "http://builder.cloudpilot-system.svc.cluster.local:8090"
+            - name: K8S_API_URL
+              value: "https://kubernetes.default.svc"
+            - name: K8S_NAMESPACE
+              value: "cloudpilot-apps"
+            - name: K8S_CA_CERT
+              value: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "celery -A worker:app inspect ping -d celery@$HOSTNAME --timeout=4"]
+            initialDelaySeconds: 15
+            periodSeconds: 30

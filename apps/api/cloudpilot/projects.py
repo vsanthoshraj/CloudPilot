@@ -10,9 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from cloudpilot.auth.access import require_permission
-from cloudpilot.auth.routes import SESSION, Actor, Service
+from cloudpilot.auth.routes import SESSION, Actor, Config, Service
 from cloudpilot.config import PagesRelease
 from cloudpilot.hosted_preview import preview_host
+from cloudpilot.k8s_runtime import K8sRuntimeError, delete_project_pods
 from cloudpilot.models import Installation, Project
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
@@ -180,12 +181,18 @@ def archive_project(
     organization_id: UUID,
     project_id: UUID,
     actor: Actor,
+    config: Config,
     service: Service,
 ) -> ProjectView:
     require_permission(service.db, actor, organization_id, "project.manage")
     project = _get_owned_project(service, organization_id, project_id)
     if project.archived_at is not None:
         raise HTTPException(409, "Project is already archived.")
+    if getattr(config, "k8s_enabled", False):
+        try:
+            delete_project_pods(config, project_id=project.id)
+        except K8sRuntimeError as exc:
+            raise HTTPException(502, str(exc)) from None
     project.archived_at = datetime.now(UTC)
     service.audit("project.archived", actor.user.id, project.id)
     service.db.commit()

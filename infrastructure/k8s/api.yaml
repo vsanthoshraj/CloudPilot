@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: cloudpilot-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cloudpilot-api
+  template:
+    metadata:
+      labels:
+        app: cloudpilot-api
+    spec:
+      serviceAccountName: cloudpilot-control-plane
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: api
+          image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/cloudpilot-api:GIT_SHA
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: cloudpilot-secrets
+          env:
+            - name: K8S_API_URL
+              value: "https://kubernetes.default.svc"
+            - name: K8S_NAMESPACE
+              value: "cloudpilot-apps"
+            - name: K8S_CA_CERT
+              value: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: cloudpilot-system
+spec:
+  selector:
+    app: cloudpilot-api
+  ports:
+    - port: 8000
+      targetPort: 8000

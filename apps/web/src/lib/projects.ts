@@ -227,6 +227,27 @@ export async function rollbackDeployment(
   );
 }
 
+export async function redeployDeployment(
+  orgId: string,
+  projectId: string,
+  envId: string,
+  deploymentId: string,
+  requestKey: string,
+  csrf: string,
+): Promise<Deployment> {
+  return expectJson(
+    await fetch(
+      `${orgBase(orgId)}/${projectId}/environments/${envId}/deployments/${deploymentId}/redeploy`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({ request_key: requestKey }),
+      },
+    ),
+    deploymentSchema,
+  );
+}
+
 export async function listReleaseEvents(
   orgId: string,
   projectId: string,

@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-GIT_SHA
+  namespace: cloudpilot-system
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: migrate
+          image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/cloudpilot-api:GIT_SHA
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - secretRef:
+                name: cloudpilot-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

@@ -392,3 +392,66 @@ def test_deployment_rbac_idempotency_cancel_and_rollback(
             "deployment.cancelled",
             "deployment.rollback_queued",
         }.issubset(actions)
+
+
+def test_redeploy_flow_and_guards(env: tuple[Engine, TestClient]) -> None:
+    engine, client = env
+    org_id, proj_id, owner_token = _seed(engine, "owner")
+    base = f"/api/v1/organizations/{org_id}/projects/{proj_id}/environments"
+    client.cookies.set(SESSION, owner_token)
+
+    prod = client.post(
+        base, json={"name": "production", "kind": "production"}, headers=_headers(owner_token)
+    )
+    assert prod.status_code == 201
+    prod_id = prod.json()["id"]
+
+    dep = client.post(
+        f"{base}/{prod_id}/deployments",
+        json={"request_key": str(uuid4()), "commit_sha": "abc1234", "branch": "main"},
+        headers=_headers(owner_token),
+    )
+    assert dep.status_code == 201
+    dep_id = dep.json()["id"]
+
+    # Redeploy creates a new queued deployment referencing source_id and same commit/branch
+    rd_key = str(uuid4())
+    rd = client.post(
+        f"{base}/{prod_id}/deployments/{dep_id}/redeploy",
+        json={"request_key": rd_key},
+        headers=_headers(owner_token),
+    )
+    assert rd.status_code == 201
+    body = rd.json()
+    assert body["operation"] == "redeploy"
+    assert body["source_id"] == dep_id
+    assert body["commit_sha"] == "abc1234"
+    assert body["branch"] == "main"
+    assert body["status"] == "queued"
+
+    # Idempotent retry returns 200 with same deployment ID
+    rd_retry = client.post(
+        f"{base}/{prod_id}/deployments/{dep_id}/redeploy",
+        json={"request_key": rd_key},
+        headers=_headers(owner_token),
+    )
+    assert rd_retry.status_code == 200
+    assert rd_retry.json()["id"] == body["id"]
+
+    # Viewer cannot redeploy production
+    _, _, viewer_token = _seed(engine, "viewer")
+    with Session(engine) as db:
+        viewer_sess = db.scalar(
+            select(AuthSession).where(AuthSession.handle_digest == digest(viewer_token))
+        )
+        assert viewer_sess is not None
+        viewer_ident = db.get_one(Identity, viewer_sess.identity_id)
+        db.add(Membership(organization_id=org_id, user_id=viewer_ident.user_id, role="viewer"))
+        db.commit()
+    client.cookies.set(SESSION, viewer_token)
+    denied = client.post(
+        f"{base}/{prod_id}/deployments/{dep_id}/redeploy",
+        json={"request_key": str(uuid4())},
+        headers=_headers(viewer_token),
+    )
+    assert denied.status_code == 403

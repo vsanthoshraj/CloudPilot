@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: builder
+  namespace: cloudpilot-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudpilot-builder
+  template:
+    metadata:
+      labels:
+        app: cloudpilot-builder
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: builder
+          image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/cloudpilot-builder:GIT_SHA
+          ports:
+            - containerPort: 8090
+          envFrom:
+            - secretRef:
+                name: cloudpilot-secrets
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "768Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: builder
+  namespace: cloudpilot-system
+spec:
+  selector:
+    app: cloudpilot-builder
+  ports:
+    - port: 8090
+      targetPort: 8090

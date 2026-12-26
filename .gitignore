@@ -23,6 +23,7 @@ test-results/
 .terraform/
 *.tfstate*
 *.tfvars
+*tfplan*
 .aws/
 *.pem
 .DS_Store

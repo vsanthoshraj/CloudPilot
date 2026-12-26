@@ -14,7 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from cloudpilot.auth.access import require_permission
-from cloudpilot.auth.routes import SESSION, Actor, Service
+from cloudpilot.auth.routes import SESSION, Actor, Config, Service
+from cloudpilot.k8s_runtime import K8sRuntimeError, delete_pod, pod_name
 from cloudpilot.models import Deployment, Environment, Project, ReleaseEvent
 
 ENV_NAME_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
@@ -65,6 +66,12 @@ class DeploymentCreate(BaseModel):
 
 
 class RollbackCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    request_key: UUID
+
+
+class RedeployCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     request_key: UUID
@@ -308,14 +315,23 @@ def cancel_deployment(
     environment_id: UUID,
     deployment_id: UUID,
     actor: Actor,
+    config: Config,
     service: Service,
 ) -> DeploymentView:
-    _, env, deployment = _get_deployment(
+    project, env, deployment = _get_deployment(
         service, organization_id, project_id, environment_id, deployment_id, for_update=True
     )
     require_permission(service.db, actor, organization_id, _deploy_permission(env))
-    if deployment.status in TERMINAL_STATUSES:
+    if deployment.rehearsal and deployment.status in TERMINAL_STATUSES:
         raise HTTPException(409, "Deployment is already finished.")
+    if not deployment.rehearsal and deployment.status in {"failed", "cancelled"}:
+        raise HTTPException(409, "Deployment is already finished.")
+    if not deployment.rehearsal and getattr(config, "k8s_enabled", False):
+        target_pod = pod_name(project.slug, deployment.id)
+        try:
+            delete_pod(config, name=target_pod)
+        except K8sRuntimeError as exc:
+            raise HTTPException(502, str(exc)) from None
     deployment.status = "cancelled"
     deployment.finished_at = datetime.now(UTC)
     service.db.add(
@@ -382,6 +398,61 @@ def rollback_deployment(
     service.audit("deployment.rollback_queued", actor.user.id, rollback.id)
     service.db.commit()
     return DeploymentView.model_validate(rollback)
+
+
+@router.post(
+    "/environments/{environment_id}/deployments/{deployment_id}/redeploy",
+    response_model=DeploymentView,
+    status_code=201,
+)
+def redeploy_deployment(
+    organization_id: UUID,
+    project_id: UUID,
+    environment_id: UUID,
+    deployment_id: UUID,
+    body: RedeployCreate,
+    response: Response,
+    actor: Actor,
+    service: Service,
+) -> DeploymentView:
+    project, env, target = _get_deployment(
+        service, organization_id, project_id, environment_id, deployment_id
+    )
+    require_permission(service.db, actor, organization_id, _deploy_permission(env))
+    if project.archived_at is not None:
+        raise HTTPException(409, "Project is archived.")
+    if _is_expired(env, datetime.now(UTC)):
+        raise HTTPException(409, "Environment has expired.")
+    existing = service.db.scalar(
+        select(Deployment).where(
+            Deployment.environment_id == env.id, Deployment.request_key == body.request_key
+        )
+    )
+    if existing is not None:
+        response.status_code = 200
+        service.db.commit()
+        return DeploymentView.model_validate(existing)
+    redeploy = Deployment(
+        environment_id=env.id,
+        source_id=target.id,
+        request_key=body.request_key,
+        operation="redeploy",
+        commit_sha=target.commit_sha,
+        branch=target.branch,
+        status="queued",
+        rehearsal=True,
+    )
+    service.db.add(redeploy)
+    service.db.flush()
+    service.db.add(
+        ReleaseEvent(
+            deployment_id=redeploy.id,
+            message=f"Queued redeploy of {target.commit_sha[:12]} on {target.branch}.",
+        )
+    )
+    service.audit("deployment.redeploy_queued", actor.user.id, redeploy.id)
+    service.db.commit()
+    return DeploymentView.model_validate(redeploy)
 
 
 @router.get(

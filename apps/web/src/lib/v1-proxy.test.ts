@@ -87,4 +87,29 @@ it("forwards allowed project, deployment, and variable requests with safe cookie
     { params: Promise.resolve({ path: [ORG, "projects", PROJ, "archive"] }) },
   );
   expect(postNoBody.status).toBe(200);
+  const redeployResp = await POST(
+    new NextRequest(
+      `http://localhost/api/v1/organizations/${ORG}/projects/${PROJ}/environments/${ENV}/deployments/${ENV}/redeploy`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-csrf-token": "t" },
+        body: JSON.stringify({ request_key: ENV }),
+      },
+    ),
+    {
+      params: Promise.resolve({
+        path: [
+          ORG,
+          "projects",
+          PROJ,
+          "environments",
+          ENV,
+          "deployments",
+          ENV,
+          "redeploy",
+        ],
+      }),
+    },
+  );
+  expect(redeployResp.status).toBe(200);
 });

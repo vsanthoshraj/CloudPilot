@@ -18,6 +18,11 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
+from ecr_agent import (
+    detect_and_generate_dockerfile,
+    push_to_ecr,
+    validate_dockerfile_safety,
+)
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -42,6 +47,32 @@ class BuildOutput(BaseModel):
     status: str
     image_digest: str | None = None
     preview_url: str | None = None
+    logs: str
+
+
+class EcrTarget(BaseModel):
+    registry: str = Field(min_length=10, max_length=128)
+    repository: str = Field(min_length=1, max_length=128)
+    tag: str = Field(min_length=1, max_length=128)
+    region: str = Field(min_length=4, max_length=32)
+    dry_run: bool = True
+
+
+class BuildAndPushPayload(BaseModel):
+    deployment_id: UUID
+    project_slug: str = Field(pattern=SLUG_PATTERN.pattern)
+    archive_b64: str = Field(min_length=4, max_length=36_000_000)
+    dockerfile: str | None = Field(default=None, min_length=1, max_length=32_000)
+    ecr: EcrTarget | None = None
+
+
+class BuildAndPushOutput(BaseModel):
+    status: str
+    dockerfile_source: str
+    dockerfile: str
+    image_digest: str | None = None
+    ecr_image_uri: str | None = None
+    ecr_pushed: bool = False
     logs: str
 
 
@@ -197,4 +228,113 @@ def build(payload: BuildPayload) -> BuildOutput:
             image_digest=raw_id,
             preview_url=preview_url,
             logs="Preview started.",
+        )
+
+
+@app.post(
+    "/build-and-push", response_model=BuildAndPushOutput, dependencies=[Depends(verify_token)]
+)
+def build_and_push(payload: BuildAndPushPayload) -> BuildAndPushOutput:
+    try:
+        archive = base64.b64decode(payload.archive_b64, validate=True)
+    except ValueError:
+        raise HTTPException(400, "Invalid archive encoding.") from None
+
+    image_tag = f"cloudpilot-local/{payload.project_slug}:{payload.deployment_id.hex}"
+
+    with tempfile.TemporaryDirectory(prefix="cp-ecr-") as tmp:
+        try:
+            src_root = _safe_extract(archive, Path(tmp))
+        except zipfile.BadZipFile:
+            raise HTTPException(400, "Invalid ZIP archive.") from None
+
+        if payload.dockerfile is not None:
+            dockerfile = payload.dockerfile
+            source_kind = "override"
+        else:
+            try:
+                dockerfile, source_kind = detect_and_generate_dockerfile(src_root)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+
+        issues = validate_dockerfile_safety(dockerfile)
+        if issues:
+            raise HTTPException(422, "; ".join(issues))
+
+        (src_root / "Dockerfile").write_text(dockerfile, encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                ["docker", "build", "-t", image_tag, str(src_root)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=150,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return BuildAndPushOutput(
+                status="failed",
+                dockerfile_source=source_kind,
+                dockerfile=dockerfile,
+                logs="Build timed out after 150s.",
+            )
+
+        if proc.returncode != 0:
+            return BuildAndPushOutput(
+                status="failed",
+                dockerfile_source=source_kind,
+                dockerfile=dockerfile,
+                logs="Image build failed.",
+            )
+
+        inspect_img = subprocess.run(
+            ["docker", "image", "inspect", image_tag, "--format", "{{.Id}}"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        raw_id = inspect_img.stdout.strip()
+        if inspect_img.returncode or not re.fullmatch(r"sha256:[0-9a-f]{64}", raw_id):
+            return BuildAndPushOutput(
+                status="failed",
+                dockerfile_source=source_kind,
+                dockerfile=dockerfile,
+                logs="Image inspection failed.",
+            )
+
+        ecr_uri: str | None = None
+        ecr_pushed = False
+        log_msg = "Image built."
+        if payload.ecr is not None:
+            try:
+                ecr_res = push_to_ecr(
+                    image_tag,
+                    payload.ecr.registry,
+                    payload.ecr.repository,
+                    payload.ecr.tag,
+                    payload.ecr.region,
+                    dry_run=payload.ecr.dry_run,
+                )
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            except RuntimeError as exc:
+                return BuildAndPushOutput(
+                    status="failed",
+                    dockerfile_source=source_kind,
+                    dockerfile=dockerfile,
+                    image_digest=raw_id,
+                    logs=str(exc),
+                )
+            ecr_uri = ecr_res.image_uri
+            ecr_pushed = ecr_res.pushed
+            log_msg = f"{log_msg} {ecr_res.message}"
+
+        return BuildAndPushOutput(
+            status="successful",
+            dockerfile_source=source_kind,
+            dockerfile=dockerfile,
+            image_digest=raw_id,
+            ecr_image_uri=ecr_uri,
+            ecr_pushed=ecr_pushed,
+            logs=log_msg,
         )

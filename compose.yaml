@@ -76,6 +76,8 @@ services:
       <<: *database
       PYTHONPATH: /srv/api
       REDIS_URL: redis://redis:6379/0
+      BUILDER_URL: ${BUILDER_URL:-}
+      BUILDER_TOKEN: ${BUILDER_TOKEN:-}
     command: [celery, -A, "worker:app", worker, "-B", "--schedule=/tmp/beat", "--loglevel=INFO", "--concurrency=2"]
     depends_on:
       migrate: {condition: service_completed_successfully}

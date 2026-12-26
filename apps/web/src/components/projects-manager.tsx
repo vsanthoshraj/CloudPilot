@@ -23,6 +23,7 @@ import {
   listVariables,
   putVariable,
   queueDeployment,
+  redeployDeployment,
   rollbackDeployment,
   type Deployment,
   type Environment,
@@ -810,6 +811,22 @@ function EnvironmentDetail({
     },
   });
 
+  const redeployMut = useMutation({
+    mutationFn: (deploymentId: string) =>
+      redeployDeployment(
+        orgId,
+        project.id,
+        env.id,
+        deploymentId,
+        crypto.randomUUID(),
+        csrf,
+      ),
+    onSuccess: async () => {
+      await deployments.refetch();
+      toast.success("Redeploy queued");
+    },
+  });
+
   const putVarMut = useMutation({
     mutationFn: (input: { name: string; value: string }) =>
       putVariable(orgId, project.id, env.id, input.name, input.value, csrf),
@@ -877,11 +894,15 @@ function EnvironmentDetail({
             </form>
           </details>
         )}
-        {(deployMut.error || cancelMut.error || rollbackMut.error) && (
+        {(deployMut.error ||
+          cancelMut.error ||
+          rollbackMut.error ||
+          redeployMut.error) && (
           <p role="alert" className="text-sm text-bad">
             {deployMut.error?.message ??
               cancelMut.error?.message ??
-              rollbackMut.error?.message}
+              rollbackMut.error?.message ??
+              redeployMut.error?.message}
           </p>
         )}
         {deployments.isPending && <p role="status">Loading deployments…</p>}
@@ -950,6 +971,18 @@ function EnvironmentDetail({
                     Cancel
                   </Button>
                 )}
+                {canDeploy &&
+                  dep.rehearsal &&
+                  !archived &&
+                  TERMINAL.has(dep.status) && (
+                    <Button
+                      variant="outline"
+                      disabled={redeployMut.isPending}
+                      onClick={() => redeployMut.mutate(dep.id)}
+                    >
+                      Redeploy
+                    </Button>
+                  )}
                 {canDeploy &&
                   dep.rehearsal &&
                   !archived &&

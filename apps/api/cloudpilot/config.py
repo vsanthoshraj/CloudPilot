@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     github_client_secret: SecretStr = SecretStr("")
     builder_url: str = ""
     builder_token: SecretStr = SecretStr("")
+    k8s_api_url: str = ""
+    k8s_token: SecretStr = SecretStr("")
+    k8s_namespace: str = "cloudpilot-apps"
+    k8s_ca_cert: str = ""
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
 
@@ -61,6 +65,10 @@ class Settings(BaseSettings):
     @property
     def builder_enabled(self) -> bool:
         return bool(self.builder_url.strip() and self.builder_token.get_secret_value().strip())
+
+    @property
+    def k8s_enabled(self) -> bool:
+        return bool(self.k8s_api_url.strip() and self.k8s_token.get_secret_value().strip())
 
     @property
     def google_enabled(self) -> bool:
