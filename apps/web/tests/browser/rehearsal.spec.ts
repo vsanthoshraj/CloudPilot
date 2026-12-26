@@ -1,3 +1,4 @@
+import { checkLocalAgent } from "./runtime";
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import type { Page } from "@playwright/test";
@@ -145,15 +146,69 @@ test("signed-in rehearsal, worker recovery, cancellation and rollback", async ({
   });
   await page.goto("/account");
   await button("Continue with Google").click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.goto("/account");
   await expect(page.getByText("Connected Google accounts")).toBeVisible();
   await verifyRepositoryReview(page);
+  await page.goto("/projects");
+  if (test.info().project.name === "desktop") {
+    await page
+      .getByLabel("Site folder", { exact: true })
+      .setInputFiles("tests/fixtures/site");
+    await expect(page.getByText(/3 static files/)).toBeVisible();
+  } else {
+    await page.getByLabel("HTML file", { exact: true }).setInputFiles({
+      name: "sample-" + test.info().project.name + ".html",
+      mimeType: "text/html",
+      buffer: Buffer.from(
+        "<h1>Site</h1><script>document.querySelector('h1').textContent='Running'</script>",
+      ),
+    });
+  }
+  await button("Deploy preview").press("Enter");
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Open local preview" }).click();
+  const site = await popup;
+  await expect(site.getByRole("heading", { name: "Running" })).toBeVisible();
+  if (test.info().project.name === "desktop")
+    await expect(site.locator("h1")).toHaveCSS("color", "rgb(0, 85, 170)");
+  const visitor = await page.context().browser()!.newPage();
+  expect((await visitor.goto(new URL("/", site.url()).href))?.status()).toBe(
+    403,
+  );
+  await visitor.close();
+  await site.close();
+  const slug =
+    test.info().project.name === "desktop" ? "site" : "sample-mobile";
+  await button("Archive").click();
+  await button("Confirm archive").click();
+  await expect(
+    page.getByText("Project archived", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Trash", exact: true }).press("Enter");
+  await expect(
+    page.getByText(new RegExp("^" + slug + "\\s*Archived")),
+  ).toBeVisible();
+  await button("Restore").press("Enter");
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await expect(page.getByRole("tab", { name: new RegExp(slug) })).toBeVisible();
   await page.goto("/projects");
   await button("Add new project").press("Enter");
   await button("Create empty project").click();
   await page.getByLabel(/Project slug/).fill("test-app");
   await button("Create project").click();
+  if (
+    process.env.CP_DOCKER_TEST === "1" &&
+    test.info().project.name === "desktop"
+  ) {
+    test.setTimeout(300000);
+    await checkLocalAgent(page);
+  }
+  await page.getByText("Project settings and environments").click();
   await page.getByLabel("Environment name").fill("pr-1");
   await button("Add environment").click();
+  await page.getByText("Advanced rehearsal").click();
   const queue = async (sha: string) => {
     await page.getByLabel("Commit SHA").fill(sha);
     await button("Queue rehearsal").click();

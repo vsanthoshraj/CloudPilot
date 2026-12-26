@@ -207,6 +207,10 @@ def test_projects_auth_origin_csrf_and_tenant_isolation(
     )
 
     # Same slug is allowed in a separate organization
+    assert (
+        client.post(f"{url_b}/{project_a_id}/restore", headers=_auth_headers(bob_token)).status_code
+        == 404
+    )
     bob_created = client.post(url_b, json={"slug": "web"}, headers=_auth_headers(bob_token))
     assert bob_created.status_code == 201
 
@@ -223,6 +227,10 @@ def test_projects_role_matrix(env: tuple[Engine, TestClient], role: str) -> None
     resp = client.post(base, json={"slug": "svc"}, headers=_auth_headers(token))
     if role in ("viewer", "developer"):
         assert resp.status_code == 403
+        assert (
+            client.post(f"{base}/{uuid4()}/restore", headers=_auth_headers(token)).status_code
+            == 403
+        )
     else:
         assert resp.status_code == 201
 
@@ -293,3 +301,40 @@ def test_project_lifecycle_archive_and_audit(env: tuple[Engine, TestClient]) -> 
         )
         assert actions == ["project.created", "project.updated", "project.archived"]
         assert db.query(AuthSession).one().last_seen.replace(tzinfo=UTC) > old_seen
+
+    restored = client.post(f"{base}/{project_id}/restore", headers=headers)
+    assert restored.status_code == 200
+    assert restored.json()["archived_at"] is None
+    assert client.post(f"{base}/{project_id}/restore", headers=headers).status_code == 409
+    with Session(engine) as db:
+        assert db.scalar(
+            select(AuditEvent).where(
+                AuditEvent.action == "project.restored", AuditEvent.target_id == UUID(project_id)
+            )
+        )
+
+
+def test_production_link_requires_matching_binding(env: tuple[Engine, TestClient]) -> None:
+    from cloudpilot.config import PagesRelease
+
+    engine, client = env
+    uid, token = _seed_user(engine, "releases@example.test")
+    org = _seed_org(engine, "releases", [(uid, "owner")])
+    base = f"/api/v1/organizations/{org}/projects"
+    client.cookies.set(SESSION, token)
+    headers = _auth_headers(token)
+    project = client.post(
+        base,
+        json={"slug": "site", "config": {"github_repository_full_name": "sample/site"}},
+        headers=headers,
+    ).json()
+    release = PagesRelease(repository="sample/site", hostname="sample.pages.dev", commit="a" * 40)
+    client.app.state.settings.pages_releases = {project["id"]: release}
+    assert client.get(base).json()[0]["production"] == release.model_dump()
+    changed = client.patch(
+        base + "/" + project["id"],
+        json={"config": {"github_repository_full_name": "sample/other"}},
+        headers=headers,
+    )
+    assert changed.status_code == 200
+    assert client.get(base).json()[0]["production"] is None

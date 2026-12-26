@@ -1,0 +1,79 @@
+name: CloudPilot branch checks
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: cloudpilot-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Build in the disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f Dockerfile ]]; then
+            test ! -L Dockerfile
+            docker buildx build --pull --no-cache --load --tag "cp-check:$GITHUB_SHA" .
+            docker image inspect "cp-check:$GITHUB_SHA" --format '{{.Id}}'
+          elif [[ -f index.html ]]; then
+            python -I - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import unquote, urlsplit
+          import os, shutil
+          root = Path.cwd()
+          missing = set()
+          public = Path(os.environ["RUNNER_TEMP"]) / "static"
+          public.mkdir()
+          assets = {root / "index.html"}
+          class Links(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  values = dict(attrs)
+                  key = "href" if tag == "link" else "src"
+                  if tag not in {"img", "script", "link", "source"} or not values.get(key):
+                      return
+                  url = urlsplit(values[key])
+                  if url.scheme or url.netloc or not url.path:
+                      return
+                  child = (root / unquote(url.path).lstrip("/")).resolve()
+                  if not child.is_relative_to(root) or not child.is_file():
+                      missing.add(url.path)
+                  elif child.suffix.lower() in ".css .js .mjs .gif .svg .jpg .jpeg .png .ico .webp .avif .woff .woff2".split():
+                      assets.add(child)
+          html = root / "index.html"
+          if html.is_symlink() or not html.stat().st_size:
+              raise SystemExit("Invalid index.html")
+          Links().feed(html.read_text(encoding="utf-8"))
+          if missing:
+              raise SystemExit(f"Missing static dependencies: {sorted(missing)!r}")
+          for asset in assets:
+              dest = public / asset.relative_to(root)
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(asset, dest)
+          PY
+            docker build --network none --no-cache -t "cp-check:$GITHUB_SHA" -f - "$RUNNER_TEMP/static" <<'RECIPE'
+          FROM nginxinc/nginx-unprivileged:stable-alpine
+          COPY . /usr/share/nginx/html/
+          USER 101
+          EXPOSE 8080
+          RECIPE
+            container=$(docker run -d --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 128m --pids-limit 60 -p 127.0.0.1::8080 "cp-check:$GITHUB_SHA")
+            trap 'docker stop "$container" >/dev/null' EXIT
+            addr=$(docker port "$container" 8080/tcp)
+            curl --silent --show-error --fail --retry 8 --retry-all-errors --retry-delay 1 --max-time 5 -o "$RUNNER_TEMP/served.html" "http://$addr/"
+            cmp "$RUNNER_TEMP/served.html" "$RUNNER_TEMP/static/index.html"
+          else
+            echo "Expected a Dockerfile or published static site."
+            exit 1
+          fi

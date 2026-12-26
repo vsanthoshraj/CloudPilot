@@ -1,8 +1,90 @@
 # CloudPilot project status
 
-Updated 2026-12-21 · Local preview 0.4.0 development · Deployment rehearsals
+## Campus Seats dashboard - 2026-12-26
+
+The operator can opt in to Campus Seats health reporting and develop builds. Verified six Docker services through the agent snapshot and API model. Stopping the disposable develop database removed its URL while main stayed available. Passed 23 builder tests and 32 web tests including keyboard activation, plus targeted API validation. Full API suite and Compose rebuild results were unavailable after the session changed. CloudPilot was stopped at the last check. Next task - rebuild locally, repeat disposable API checks and verify signed-in pairing and rebuild on desktop and mobile.
+
+## Paired Campus Seats launcher - 2026-12-25
+
+A disposable local clone launched six healthy containers. A committed develop-only HTML edit survived deployment, a test booking persisted on develop only and main container IDs stayed unchanged. Removed test stacks, images and volumes. Passed 83 API unit tests, 22 builder tests including BuildKit and 31 web tests. Web typecheck, lint, Ruff and API/worker mypy passed. Authenticated browser and full integration suites were not rerun. Next task - report both service stacks and their health through the authenticated local agent before adding dashboard controls. No AWS work.
+
+## Local development pairs - 2026-12-25
+
+11 builder tests passed and Ruff checks passed. A disposable Docker pair kept main unchanged during development, promoted the tested commit to healthy main and was cleaned up. Agent startup selection was mocked, live authenticated pairing was not repeated. Next task - extend paired launch to the reviewed Campus Seats profile with separate databases.
+
+## Graduation examples - 2026-12-25
+
+[Plan and repositories](development/graduation-plan.md). Verified both remote branches for each example and four local HTTP 200 responses in Chromium. Orbit uses the local pair runner. Campus Seats uses separate Compose stacks. A develop reservation left main unchanged and was removed. Capacity, persistence after restart and disposable migration up/down/up checks passed. No cloud resources provisioned.
+
+Next task - add a reviewed Campus Seats profile to local project detection with refusal tests for unsafe manifests before implementing multi-service launch.
+
+Updated 2026-12-25 - Local Docker controls in Projects
 
 ## Resume here
+
+The [local agent](development/local-agent.md) pairs a trusted Git root with an authenticated project session. Projects shows health, branch heads, deployed commits, recent actions and lifecycle controls. Local branches is an offline snapshot reader. Google sign-in now leads to Projects. Search and refresh only appear when there are projects to manage. The cleanup removed generated logs and preserved project files.
+
+Verification on Windows Docker Desktop included 143 API tests (89.80% coverage), eight builder and agent tests, 31 web unit tests, 26 general Chromium checks and two disposable signed-in browser scenarios. Desktop performed a real Docker deploy, opened the app, stopped it and disconnected. All ten routes returned HTTP 200 with no horizontal overflow at 375 and 1440 pixels. Both local demo endpoints returned HTTP 200. Ruff, mypy, TypeScript, ESLint, formatting on changed web files and the Compose production build passed. No schema change or external deployment.
+
+Next task is to exercise the interactive Windows folder chooser and hidden code prompt with the owner's Google login. The disposable test used a fixture identity and passed the test-only code directly to the agent. The UI shows deployment events. Runtime log content remains host-only. Remote Git updates require an explicit local fetch and checkout. See [decision 4](architecture/decisions/0004-local-agent.md).
+
+## Earlier local branch demo
+
+See [demo instructions](development/college-demo.md) and [report](development/college-report.md). Real loopback tests passed for HTML, FastAPI and Node, including a failed candidate, wrong tested SHA, local fast-forward, rollback, stop and start, stats and cleanup. Chromium opened both current demo endpoints with HTTP 200. Browser snapshot checks cover invalid inputs and mobile layout. Seven focused builder tests, 141 API tests at 89.50% coverage, 31 frontend unit tests and 26 browser tests passed. Type checks, lint and production web build passed. No database schema changes, cloud deployment or remote branch changes.
+
+Local commands require a trusted clone. Dashboard snapshots are manual. GitHub evidence checks are mocked and require Actions read permission and a cloudpilot-check.yml workflow. Repository rules are still needed outside CloudPilot. No claim of arbitrary code isolation, permanent routing, automatic push builds or verified external publishing.
+
+Next task is to add authenticated runtime status synchronization binding the local pair to an owned project without exposing Docker to the API. Verify GitHub review and workflow read access in a disposable repository before any authorized live merge.
+
+## Prior web review
+
+See the [nine-page audit and delivery plan](development/web-audit.md). The rebuilt local web app passed 31 unit tests, 24 browser checks, TypeScript, lint and formatting checks. At 375 and 1440 pixels all nine routes loaded with HTTP 200, no horizontal document overflow and a visible Projects link. Hosted launch retry used fixtures. Live identity and publishing remain unverified.
+
+Previous task was to add failing merge authorization tests in the API for absent, dismissed and stale approvals and failed or missing checks. Require evidence for the exact tested commit before calling GitHub merge. Do not merge PR #4.
+
+## Previous hosting milestone
+
+Ocean-Cup [PR #4](https://github.com/prashanth9894/Ocean-Cup/pull/4) remains open. Production remains on 7da8fd39. Develop 31238c5c passed the [push](https://github.com/prashanth9894/Ocean-Cup/actions/runs/51556147896) and [PR](https://github.com/prashanth9894/Ocean-Cup/actions/runs/51556154857) Docker build and HTTP comparisons after fixing the nginx startup race. Image repairs loaded 27 images at 390 and 1366 pixels. Confirm the team photo assignments during review.
+
+The private Pages Worker at ocean-cup-develop-cloudpilot.pages.dev denied all five anonymous probes before and after signed access was enabled. API to Worker signing passed locally. The live signed-in path still needs verification. See [decision 3](architecture/decisions/0003-private-static-preview.md).
+
+Passed 141 API tests (89.55% coverage), 31 web unit tests, 22 browser checks, two Worker tests, Ruff, mypy, ESLint, TypeScript and workflow syntax checks. All five Compose services healthy.
+
+Next task is to open Ocean-Cup from the signed-in local Projects page and verify the hosted response commit and cookie expiry. Configure the GitHub production environment per [testing](development/testing.md) with PAGES_PROJECT set to ocean-cup-cloudpilot. Release is untested and inactive pending configuration, independent approval and merge. Leave main unchanged.
+
+## Earlier evidence before private hosting
+
+Ocean Cup [production](https://ocean-cup-cloudpilot.pages.dev/) serves main commit 7da8fd390fc04a1248e2c5937ee9044ad44b1a07 on Cloudflare Pages following explicit user approval. This was a one-time static upload. All 22 deployed files matched the SHA-256 manifest on recheck. Four image references in the source remain unresolved. The develop branch was not published or merged.
+
+Projects, Activity, Team settings, Trash and Account share the workspace layout. Projects filter archived rows. Trash offers a permission-checked restore action. Existing GitHub projects expose their Dockerfile in Advanced build settings. The import wizard lets a static repository select Dockerfile mode. Chromium receives a file named Dockerfile without a .txt suffix. Page metadata is configured through PAGES_RELEASES and matched against both project ID and repository. The link is independent of local preview history.
+
+The generated static image passed the operator build check against 22 files. Custom Dockerfiles still require an isolated builder. The app does not execute customer builds in the control plane. The full disposable API suite passed 136 tests at 90.48% coverage, including migration checks. A subsequent focused project run passed all seven tests including the new production link binding check. All 22 general browser checks passed, including the desktop and mobile Dockerfile download and keyboard navigation.
+
+TypeScript, ESLint, Ruff and 31 web unit tests passed. The signed-in desktop and mobile runs passed folder or HTML preview, visitor denial, archive, keyboard restore, cancellation and rollback using disposable accounts. Desktop also checked worker recovery.
+
+Next task is to verify the live GitHub App preview of develop and plan persistent developer-only hosting with access revocation. External hosting of develop requires separate approval. Keep the pull request unmerged. No automatic publishing is enabled.
+
+## Historical verification before publishing
+
+Ocean Cup follow-up on 2026-12-24 supersedes the earlier live verification plan. Created develop from 7da8fd3 and added only docs/preview-checklist.md in e29ff51. [PR #4](https://github.com/prashanth9894/Ocean-Cup/pull/4) opened via the GitHub connector. Main remains unchanged. No external deployment was requested.
+
+Verified 22 files (7,876,610 bytes) through the preview handler with a temporary test cache at 1366 and 390 px. One stylesheet loaded, 21 of 25 images loaded, and neither viewport had horizontal overflow. Four referenced paths are absent from the archive. Ruff, mypy and 119 non-integration API tests passed after the change. The signed-in Chrome window stayed minimized and browser access was unavailable.
+
+Next task is to verify Preview develop through CloudPilot's own signed-in GitHub App and resolve the four missing images with the repository owner's direction. Keep main unchanged.
+
+### Previous milestone
+
+Projects now opens on the dark searchable workspace. Choose a folder, drop a published directory, select one HTML file or import a GitHub repository. A static site needs index.html at its root. Local limits are 200 files, 2 MiB total and 15 minutes. GitHub automatic static selection excludes root package.json. Existing projects can use Preview develop. Branch creation, test confirmation and owner/admin merge are explicit actions. No live GitHub write or public release was performed.
+
+Evidence from the rebuilt local stack includes 134 API tests with 90.74% coverage, migration and downgrade checks, 31 web unit tests, 20 general browser checks, two signed-in browser flows, TypeScript, ESLint, Ruff and mypy. All five default services reported healthy. Desktop selected a folder with nested CSS and JS. Mobile selected a single HTML file. A second browser without a grant received 403. Provider exchanges and GitHub writes used fixtures. Desktop visual review used a sample project. The list fit a 360px viewport. Dragging from the OS was not manually tested.
+
+Next task is an authorized live develop preview and pull request on a disposable repository. Verify branch protection and merge separately. Remaining work includes immediate preview revocation, automated test evidence, isolated builds, public hosting and deployment after merge. Do not provision paid resources or publish without explicit approval.
+
+## Earlier work
+
+The selected test project completed its rehearsal according to the supplied screenshot. Read-only GitHub checks confirmed both index.html and style.css at the reviewed commit. The snapshot now reads up to four unique repository stylesheets at the same SHA. All five default services are healthy. Production build, TypeScript, ESLint, 30 web unit tests and 20 desktop/mobile Playwright checks passed. The browser tests used fixtures. The actual site was not visually verified in the user's session.
+
+Next task is bounded, same-commit image previews with media validation and byte limits. Scripts and remote content remain disabled. Live hosting, customer code builds and AWS are still pending.
 
 User screenshots show live GitHub authorization, repository listing and review of a main branch commit. Another screenshot showed a callback error alongside an existing connected account. The wizard now checks connection status before displaying a failure. Six focused wizard and project tests passed. Next, verify the selected project's import and rehearsal events. No live publication has been verified.
 

@@ -26,8 +26,7 @@ export function WorkspaceManager() {
       <div className="panel space-y-4 p-6">
         <h2 className="section-title">Sign in to manage your workspaces</h2>
         <p className="text-muted-foreground">
-          Your teams are separate from the example projects in the demo
-          dashboard.
+          Invite teammates and choose who can deploy projects.
         </p>
         <Button asChild>
           <Link href="/account">Go to account</Link>

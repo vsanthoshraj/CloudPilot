@@ -1,12 +1,13 @@
 # Only use with scripts/test-rehearsals.ps1 in a disposable Compose project.
 services:
   api:
-    ports: !reset []
+    ports: !override ["127.0.0.1:8310:8000"]
     command: [uvicorn, browser_fixture:app, --host, "0.0.0.0", --port, "8000", --no-access-log]
     volumes:
       - ./apps/api/tests/browser_fixture.py:/srv/api/browser_fixture.py:ro
     environment: !override
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PREVIEW_PORT: 8310
       WEB_ORIGIN: http://127.0.0.1:3310
       GOOGLE_CLIENT_ID: browser-fixture
       GOOGLE_CLIENT_SECRET: browser-test-only

@@ -11,7 +11,9 @@ from fastapi.responses import JSONResponse
 from redis import Redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
+from starlette.concurrency import run_in_threadpool
 
+from cloudpilot import development, local_runtime, sites
 from cloudpilot.analyzer import router as analyzer_router
 from cloudpilot.auth.access import router as access_router
 from cloudpilot.auth.routes import router as auth_router
@@ -56,6 +58,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="CloudPilot API", version="0.3.0", lifespan=lifespan)
+app.include_router(sites.router)
+app.include_router(development.router)
+app.include_router(local_runtime.router)
 app.include_router(auth_router)
 app.include_router(access_router)
 app.include_router(github_webhook_router)
@@ -78,7 +83,23 @@ async def request_log(
     request.state.request_id = request_id
     start = monotonic()
     try:
-        response = await call_next(request)
+        host = sites.HOST.fullmatch(request.url.hostname or "")
+        if host:
+            grant = ""
+            if (
+                request.method == "POST"
+                and request.url.path == "/_access"
+                and request.headers.get("content-length") == "43"
+            ):
+                grant = (await request.body()).decode("ascii", "ignore")
+            response = await run_in_threadpool(sites.serve, request, host[1], grant)
+        elif request.url.path.endswith("/projects/sites") and (
+            not request.headers.get("content-length", "").isdigit()
+            or int(request.headers["content-length"]) > 3200000
+        ):
+            response = Response(status_code=413)
+        else:
+            response = await call_next(request)
     except Exception as exc:
         logger.error(json.dumps({"request_id": request_id, "error": type(exc).__name__}))
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)

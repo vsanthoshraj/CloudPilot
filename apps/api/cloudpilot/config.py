@@ -1,15 +1,28 @@
-from pydantic import Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 
+class PreviewHost(BaseModel):
+    repository: str
+    hostname: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,62}\.pages\.dev$")
+
+
+class PagesRelease(PreviewHost):
+    commit: str = Field(pattern=r"^[0-9a-f]{40}$")
+
+
 class Settings(BaseSettings):
+    preview_hosts: dict[str, PreviewHost] | None = None
+    preview_signing_key: SecretStr = SecretStr("")
+    pages_releases: dict[str, PagesRelease] | None = None
     model_config = SettingsConfigDict(extra="ignore")
     postgres_password: SecretStr = Field(min_length=1)
     postgres_host: str = "db"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_db: str = "cloudpilot"
     postgres_user: str = "cloudpilot"
+    preview_port: int = Field(default=8100, ge=1, le=65535)
     redis_url: str = "redis://redis:6379/0"
 
     web_origin: str = Field(

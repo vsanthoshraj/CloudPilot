@@ -80,9 +80,10 @@ describe("DeployWizard", () => {
     });
   });
 
-  it.each([true, false])(
+  it.each([true, false, "static"] as const)(
     "reviews the selected commit with builder enabled=%s",
     async (enabled) => {
+      const staticSite = enabled === "static";
       const user = userEvent.setup();
       const onDeployed = vi.fn();
       vi.stubGlobal(
@@ -94,7 +95,7 @@ describe("DeployWizard", () => {
                 configured: true,
                 connected: true,
                 github_login: "octocat",
-                builder_enabled: enabled,
+                builder_enabled: enabled === true,
               }),
             );
           }
@@ -137,8 +138,8 @@ describe("DeployWizard", () => {
                 detected_file: "package.json",
                 file_tree: [
                   {
-                    name: "package.json",
-                    path: "package.json",
+                    name: staticSite ? "index.html" : "package.json",
+                    path: staticSite ? "index.html" : "package.json",
                     type: "file",
                     size: 120,
                   },
@@ -160,6 +161,26 @@ describe("DeployWizard", () => {
                   over_budget: false,
                 },
                 policy: { passed: true, issues: [], warnings: [] },
+              }),
+            );
+          }
+          if (url.endsWith("/projects/sites")) {
+            expect(JSON.parse(String(options?.body))).toEqual({
+              slug: "portfolio",
+              source: {
+                repository: "octocat/portfolio",
+                branch: "main",
+                sha: "c".repeat(40),
+              },
+            });
+            return Promise.resolve(
+              Response.json({
+                project_id: ORG_ID,
+                preview_url:
+                  "http://" +
+                  "a".repeat(32) +
+                  ".localhost:8100/_open#" +
+                  "b".repeat(43),
               }),
             );
           }
@@ -192,6 +213,28 @@ describe("DeployWizard", () => {
       expect(screen.queryByText(/authorization didn/i)).toBeNull();
       screen.getByRole("button", { name: /octocat\/portfolio/i }).focus();
       await user.keyboard("{Enter}");
+      if (staticSite) {
+        const deploy = await screen.findByRole("button", {
+          name: "Deploy preview",
+        });
+        await waitFor(() => expect(deploy).toBeEnabled());
+        await user.click(screen.getByText("Advanced build settings"));
+        await user.selectOptions(
+          screen.getByLabelText("Deployment method"),
+          "docker",
+        );
+        expect(screen.getByText(/No isolated builder/)).toBeVisible();
+        expect(
+          screen.getByRole("button", { name: /Import and run rehearsal/ }),
+        ).toBeEnabled();
+        await user.selectOptions(
+          screen.getByLabelText("Deployment method"),
+          "static",
+        );
+        await user.click(deploy);
+        await waitFor(() => expect(onDeployed).toHaveBeenCalledOnce());
+        return;
+      }
       await waitFor(() => {
         expect(screen.getByText(/Next\.js · Node 22/i)).toBeVisible();
         expect(

@@ -79,6 +79,39 @@ class TreeEntry(BaseModel):
     size: int = 0
 
 
+def static_dockerfile(tree: list[TreeEntry]) -> str:
+    """Only copy common public asset folders and safe root filenames."""
+    copies = ["COPY index.html /usr/share/nginx/html/index.html"]
+    for entry in sorted(tree, key=lambda e: e.name):
+        name = entry.name
+        if entry.type == "dir" and name in {
+            "assets",
+            "images",
+            "img",
+            "css",
+            "js",
+            "fonts",
+            "media",
+            "static",
+            "icons",
+            "videos",
+        }:
+            copies.append(f"COPY {name}/ /usr/share/nginx/html/{name}/")
+        elif (
+            entry.type == "file"
+            and name != "index.html"
+            and re.fullmatch(
+                r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:html|css|m?js|png|jpe?g|gif|webp|svg|ico|woff2?|avif)",
+                name,
+                re.I,
+            )
+        ):
+            copies.append(f"COPY {name} /usr/share/nginx/html/{name}")
+    return "\n".join(
+        ["FROM nginxinc/nginx-unprivileged:stable-alpine", *copies, "USER 101", "EXPOSE 8080", ""]
+    )
+
+
 class FilePreview(BaseModel):
     path: str
     ref: str
@@ -640,19 +673,13 @@ def auto_analyze_repo(
         file_data = _fetch_file(token, owner, repo, sha, detected)
         if len(file_data.content) <= 32_000:
             plan = analyze(Inspection(filename=detected, content=file_data.content))
-            dockerfile_text = plan.dockerfile or (
-                file_data.content if detected == "Dockerfile" else ""
-            )
+            dockerfile_text = file_data.content if detected == "Dockerfile" else plan.dockerfile
             if dockerfile_text:
                 if detected == "Dockerfile":
                     plan.dockerfile = dockerfile_text
                 policy = validate_dockerfile_policy(dockerfile_text)
     if detected is None and "index.html" in root_files:
-        dockerfile = (
-            "FROM nginxinc/nginx-unprivileged:stable-alpine\n"
-            "COPY index.html /usr/share/nginx/html/index.html\n"
-            "USER 101\nEXPOSE 8080\n"
-        )
+        dockerfile = static_dockerfile(tree)
         plan = Plan(
             framework="Static HTML",
             runtime="NGINX",
@@ -662,7 +689,7 @@ def auto_analyze_repo(
             start="Image default",
             dependencies=0,
             dockerfile=dockerfile,
-            notes=["Only index.html is published. Add explicit COPY instructions for assets."],
+            notes=["Review the public asset directories before building."],
             cpu=0.25,
             memory_mib=512,
             reason="Static site baseline.",

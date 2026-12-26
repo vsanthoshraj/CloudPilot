@@ -126,7 +126,13 @@ async function proxy(
       } else {
         outgoing.set(
           "location",
-          next.searchParams.has("error") ? "/account?error=signin" : "/account",
+          next.searchParams.has("error")
+            ? "/account?error=signin"
+            : upstream.headers
+                  .getSetCookie()
+                  .some((cookie) => cookie.startsWith("__Host-cloudpilot="))
+              ? "/projects"
+              : "/account",
         );
       }
     }

@@ -1,5 +1,7 @@
 # Test strategy
 
+From `apps/web`, run `npm.cmd test -- static-preview` for file selection, failure recovery and keyboard interaction. With the rebuilt Compose web service healthy, run `npm.cmd run e2e -- static-preview` to verify frame rendering, commit-pinned stylesheet requests and viewport fit at both browser sizes. Browser responses use fixtures without customer credentials.
+
 ## Local image evidence
 
 From the repository root, run these checks with a local Docker default context supporting OCI export.
@@ -88,3 +90,64 @@ Live provider consent, certificate retrieval and successful callback delivery th
 ## Phase 5 checks
 
 The Compose suite seeds a phase 4 user in test-db, upgrades to phase 5, checks for exactly one personal owner membership and verifies rollback preserves the user. It then recreates the latest schema and exercises team permissions, lifecycle and expiry. Component tests use signed-in fixtures to verify workspace selection and role confirmation. Chromium verifies the signed-out boundary. A live two-account Google walkthrough remains pending.
+
+## Static site and branch acceptance
+
+Use the disposable browser script above. Desktop selects apps/web/tests/fixtures/site as a directory and checks nested CSS and JavaScript in another tab. Mobile selects a single HTML file. A second unauthenticated browser must receive 403. Both checks retain project selection across refresh.
+
+From apps/api run `uv run --locked python -m pytest -p no:cacheprovider tests/test_sites.py tests/test_development.py`. GitHub writes are mocked. Validate any live branch creation or merge separately on an approved disposable repository. Never use production credentials in the suite.
+
+The test_github_zip regression covers a gallery asset with parentheses, an archive exceeding the direct upload cap and rejection above the GitHub extraction limit.
+
+## Operator static build and release checks
+
+From the repository root on Windows with a local Docker Desktop context, run the following to test a previously reviewed public commit.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-static-build.ps1 -Repository prashanth9894/Ocean-Cup -Commit 7da8fd390fc04a1248e2c5937ee9044ad44b1a07
+```
+
+The script builds a fixed NGINX recipe against a filtered static directory. It runs a temporary loopback container, compares each served file by SHA-256 and removes the container and test image. It retains the generated files under the reported temporary path. It cannot run a custom repository Dockerfile. Missing assets referenced by HTML require a separate browser check.
+
+Only after explicit approval, use the provider's [direct upload workflow](https://developers.cloudflare.com/pages/get-started/direct-upload/) for the public subdirectory alone. Verify the production hostname and commit. For an existing Pages project the tested CLI version is Wrangler 4.58.0. Keep provider login outside Compose. To display a verified release, set PAGES_RELEASES in the ignored root .env to JSON like the following and recreate the API service.
+
+```dotenv
+PAGES_RELEASES='{"11111111-1111-4111-8111-111111111111":{"repository":"example/site","hostname":"example.pages.dev","commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}'
+```
+
+Run browser suites separately to avoid output collisions. The regular Playwright suite checks sidebar navigation, the production link and exact Dockerfile download name. The signed-in disposable stack checks archive and restore with a test project.
+
+## Private static hosting
+
+Run `node --test infrastructure/preview/worker.test.mjs` from the root and the API hosted preview tests. Validate both workflow templates with actionlint. For an approved deployment, verify anonymous denial on the root, an asset and /_access before enabling the signed handler and again afterward. Sign in from the configured origin, open the site through Projects and compare X-Preview-Commit with develop. Repeat in a fresh browser profile without a grant and after ten minutes. Never record grant values or cookies.
+
+For release, restrict the GitHub production environment to main. Configure CLOUDFLARE_ACCOUNT_ID and a Pages-scoped CLOUDFLARE_API_TOKEN as environment secrets and PAGES_PROJECT as a variable. Require PR approval on main. Verify the exact head has a successful develop push check and a current approval before merging. An absent approval decision blocks publishing. Verify deployed bytes against the merged tree.
+
+## Two-branch local runner
+
+From apps/api run `uv run --locked python -m pytest -p no:cacheprovider ../builder/test_builder.py ../builder/test_pair.py`. From apps/web run `npm.cmd run e2e -- local sidebar`. Follow the [disposable demo](college-demo.md) to test real Docker builds and local-only sharing. Never promote a personal or customer branch as a fixture.
+
+## Local agent acceptance
+
+Run the API Compose tests against the disposable PostgreSQL database. The integration case uses Redis and a test-only authenticated session. From apps/api run uv run --locked python -m pytest ../builder/test_agent.py ../builder/test_builder.py ../builder/test_pair.py. For desktop and mobile sign-in tests with a real disposable Docker deployment, run from the root in PowerShell.
+
+~~~powershell
+$env:CP_DOCKER_TEST = '1'
+try { .\scripts\test-rehearsals.ps1 } finally { Remove-Item Env:CP_DOCKER_TEST }
+~~~
+
+The desktop case starts an agent on a temporary local Git fixture, opens the actual develop URL, stops it and disconnects. No published repository is involved. The Windows folder chooser and interactive hidden prompt need a separate manual check. Do not record pairing codes, session tokens or private terminal output.
+
+## Graduation regression checks
+
+On an empty disposable Campus Seats stack at port 8188 run `python demos/campus-seats/smoke.py` from the workspace root. Expect three bookings and seven conflicts. Use one fresh X-Visitor UUID on both stacks, PUT /api/events/1/seat on develop only, GET /api/events on both and confirm only develop reports reserved for event 1. DELETE the test booking in cleanup. Verify the Orbit search and Campus Seats booking filter appear only on develop at 375 and 1440 pixels.
+
+For paired startup use a disposable main clone. Build both slots, commit and rebuild develop, verify main stays unchanged, promote the full tested SHA and verify both healthy revisions match. Run pair.ps1 with clean afterward. test_pair.py covers stale, untracked and staged development edits.
+
+## Paired Campus Seats launcher - 2026-12-25
+
+Run the [paired Campus Seats walkthrough](graduation-plan.md#paired-campus-seats-launcher) on a disposable clone. Check six healthy containers. Record main container IDs, reserve on develop, rebuild develop with an HTML marker and check that the booking survives, the marker is absent from main and main IDs are unchanged. Cancel and use campus-down. From apps/api run uv run --locked python -m pytest ../builder for profile refusal tests. Set CP_TEST_OCI=1 for the Docker smoke test.
+
+## Campus Seats dashboard - 2026-12-26
+
+For Campus Seats, stop the disposable develop database and confirm the next pulse removes the develop URL while keeping main healthy. Verify Deploy develop with Enter and reject main commands.

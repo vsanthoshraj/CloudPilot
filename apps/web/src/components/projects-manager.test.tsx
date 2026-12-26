@@ -1,6 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectsManager } from "./projects-manager";
 
@@ -159,6 +165,8 @@ describe("ProjectsManager", () => {
     );
 
     renderManager();
+    fireEvent.click(await screen.findByRole("tab", { name: /web-app/ }));
+    fireEvent.click(await screen.findByText("Environment variables"));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "web-app" })).toBeVisible();
       expect(screen.getByText(/abcdef123456/i)).toBeVisible();

@@ -1,5 +1,7 @@
 # Delivery roadmap
 
+The [web audit and implementation plan](development/web-audit.md) defines the next four increments and acceptance checks for the project workflow.
+
 Each phase requires implemented tests, recorded results, a security review and updated documentation. Later phases describe acceptance gates, not deployed functionality.
 
 | Phase | Requires | Exit evidence |

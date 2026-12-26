@@ -4,7 +4,7 @@ import { it, expect, vi, afterEach } from "vitest";
 import { GET } from "@/app/api/auth/[...path]/route";
 
 afterEach(() => vi.unstubAllGlobals());
-it("keeps both secure cookies and redirects only to the local account page", async () => {
+it("keeps both secure cookies and redirects only to local Projects after sign-in", async () => {
   const handle = "a".repeat(43);
   const cookies = new Headers({ location: "https://example.org/account" });
   cookies.append(
@@ -28,7 +28,7 @@ it("keeps both secure cookies and redirects only to the local account page", asy
     params: Promise.resolve({ path: ["callback"] }),
   });
   expect(response.headers.getSetCookie()).toHaveLength(2);
-  expect(response.headers.get("location")).toBe("/account");
+  expect(response.headers.get("location")).toBe("/projects");
   expect(api.mock.calls[0][1].headers.get("cookie")).toBe(
     "__Host-cloudpilot-login=" + handle,
   );

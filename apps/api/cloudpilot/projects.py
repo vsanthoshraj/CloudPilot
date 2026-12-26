@@ -11,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 
 from cloudpilot.auth.access import require_permission
 from cloudpilot.auth.routes import SESSION, Actor, Service
+from cloudpilot.config import PagesRelease
+from cloudpilot.hosted_preview import preview_host
 from cloudpilot.models import Installation, Project
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
@@ -61,6 +63,8 @@ class ProjectUpdate(BaseModel):
 
 
 class ProjectView(BaseModel):
+    preview_hostname: str | None = None
+    production: PagesRelease | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -106,7 +110,20 @@ def list_projects(organization_id: UUID, request: Request, service: Service) -> 
         .order_by(Project.created_at, Project.slug)
     ).all()
     service.db.commit()
-    return [ProjectView.model_validate(row) for row in rows]
+    releases: dict[str, PagesRelease] = (
+        getattr(request.app.state.settings, "pages_releases", None) or {}
+    )
+    projects = []
+    for row in rows:
+        view = ProjectView.model_validate(row)
+        view.preview_hostname = preview_host(
+            request.app.state.settings, row.id, row.config.get("github_repository_full_name", "")
+        )
+        release = releases.get(str(row.id))
+        if release and release.repository == row.config.get("github_repository_full_name"):
+            view.production = release
+        projects.append(view)
+    return projects
 
 
 @router.post("", response_model=ProjectView, status_code=201)
@@ -171,6 +188,23 @@ def archive_project(
         raise HTTPException(409, "Project is already archived.")
     project.archived_at = datetime.now(UTC)
     service.audit("project.archived", actor.user.id, project.id)
+    service.db.commit()
+    return ProjectView.model_validate(project)
+
+
+@router.post("/{project_id}/restore", response_model=ProjectView)
+def restore_project(
+    organization_id: UUID,
+    project_id: UUID,
+    actor: Actor,
+    service: Service,
+) -> ProjectView:
+    require_permission(service.db, actor, organization_id, "project.manage")
+    project = _get_owned_project(service, organization_id, project_id)
+    if project.archived_at is None:
+        raise HTTPException(409, "Project is not archived.")
+    project.archived_at = None
+    service.audit("project.restored", actor.user.id, project.id)
     service.db.commit()
     return ProjectView.model_validate(project)
 

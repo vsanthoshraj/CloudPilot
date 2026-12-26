@@ -66,8 +66,7 @@ export function OperationsPanel() {
       <div className="panel space-y-4 p-6">
         <h2 className="section-title">Sign in to inspect operations</h2>
         <p className="text-muted-foreground">
-          Workspace metrics, notifications, and audit history are strictly
-          isolated from the public demo dashboard.
+          Track deployments, recent changes and workspace alerts.
         </p>
         <Button asChild>
           <Link href="/account">Go to account</Link>

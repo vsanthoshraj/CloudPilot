@@ -1,4 +1,16 @@
-import { test, expect } from "@playwright/test";
+﻿import { test, expect } from "@playwright/test";
+test("public pages lead to the workspace by keyboard", async ({ page }) => {
+  for (const path of ["/", "/docs", "/analyze", "/dashboard"]) {
+    await page.goto(path);
+    const link = page.locator('a[href="/projects"]').first();
+    await expect(link).toBeVisible();
+    await link.press("Enter");
+    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Projects",
+    );
+  }
+});
 test("landing, documentation, theme and live stack", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -16,7 +28,7 @@ test("landing, documentation, theme and live stack", async ({ page }, info) => {
     "Explore CloudPilot locally",
   );
   await page.getByRole("link", { name: "CloudPilot home" }).click();
-  await page.getByRole("link", { name: "Explore dashboard" }).click();
+  await page.getByRole("link", { name: /Sample dashboard/ }).click();
   await expect(page.getByText("Online", { exact: true })).toHaveCount(3);
   await expect(page.getByText("Demo workspace")).toBeVisible();
   expect(

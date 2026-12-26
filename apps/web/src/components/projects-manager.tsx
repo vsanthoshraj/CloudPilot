@@ -1,14 +1,17 @@
 "use client";
 
+import { Development } from "./development";
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Archive, Lock, Plus, RefreshCw, Rocket } from "lucide-react";
-import { loadAccount } from "@/lib/account";
+import { LocalRuntime } from "./local-runtime";
+import { loadAccount, updateAccount } from "@/lib/account";
 import { loadSpaces } from "@/lib/workspaces";
 import {
   archiveProject,
+  restoreProject,
   cancelDeployment,
   createEnvironment,
   createProject,
@@ -27,19 +30,24 @@ import {
 } from "@/lib/projects";
 import { Button } from "./ui/button";
 import { Modal } from "./modal";
+import { ProjectBuild } from "./project-build";
 import { GitHubPicker } from "./github-picker";
+import { FolderDrop } from "./folder-drop";
 import { DeployWizard } from "./deploy-wizard";
 import { StaticPreview } from "./static-preview";
 
 const TERMINAL = new Set(["successful", "failed", "cancelled"]);
 
-export function ProjectsManager() {
+export function ProjectsManager({ trash = false }: { trash?: boolean } = {}) {
   const query = useQuery({
     queryKey: ["account"],
     queryFn: loadAccount,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: "always",
+  });
+  const login = useMutation({
+    mutationFn: () => updateAccount({ path: "start" }),
   });
   if (query.isPending) return <p role="status">Checking account…</p>;
   if (query.isError) {
@@ -56,31 +64,54 @@ export function ProjectsManager() {
       <div className="panel space-y-4 p-6">
         <h2 className="section-title">Sign in to manage projects</h2>
         <p className="text-muted-foreground">
-          Customer projects, environments, deployments, and encrypted variables
-          are isolated from the public demo dashboard.
+          Import from GitHub or a folder, then test changes before you publish.
         </p>
-        <Button asChild>
-          <Link href="/account">Go to account</Link>
-        </Button>
+        {query.data.google_enabled ? (
+          <Button disabled={login.isPending} onClick={() => login.mutate()}>
+            {login.isPending ? "Connecting..." : "Continue with Google"}
+          </Button>
+        ) : (
+          <Button asChild>
+            <Link href="/account">Go to account</Link>
+          </Button>
+        )}
+        {login.error && <p role="alert">{login.error.message}</p>}
       </div>
     );
   }
-  return <WorkspaceProjects key={account.csrf} csrf={account.csrf} />;
+  return (
+    <WorkspaceProjects trash={trash} key={account.csrf} csrf={account.csrf} />
+  );
 }
 
-function WorkspaceProjects({ csrf }: { csrf: string }) {
+function WorkspaceProjects({ csrf, trash }: { csrf: string; trash: boolean }) {
   const [returning, setReturning] = useState(() =>
-    new URLSearchParams(window.location.search).get("github"),
+    trash ? null : new URLSearchParams(window.location.search).get("github"),
   );
   const [selectedOrg, setSelectedOrg] = useState(() =>
-    returning ? (sessionStorage.getItem("githubWorkspace") ?? "") : "",
+    returning
+      ? (sessionStorage.getItem("githubWorkspace") ?? "")
+      : (new URLSearchParams(window.location.search).get("workspace") ?? ""),
   );
   const [importing, setImporting] = useState(Boolean(returning));
   const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(
     null,
   );
-  const [selectedProject, setSelectedProject] = useState("");
+  const [selectedProject, selectId] = useState(
+    () => new URLSearchParams(window.location.search).get("project") ?? "",
+  );
+  function setSelectedProject(id: string) {
+    selectId(id);
+    if (trash) return;
+    window.history.replaceState(
+      null,
+      "",
+      id
+        ? "/projects?" + new URLSearchParams({ project: id, workspace: orgId })
+        : "/projects",
+    );
+  }
   const [creating, setCreating] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState<Project | null>(null);
 
@@ -98,6 +129,13 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
   const role = activeSpace?.role ?? "viewer";
   const canManage = role === "owner" || role === "admin";
   const canDeployPreview = canManage || role === "developer";
+  function showSite(id: string, url: string) {
+    closeImport();
+    setSearch("");
+    setSelectedProject(id);
+    setPreview({ id, url });
+    void projects.refetch();
+  }
   function closeImport() {
     setImporting(false);
     setReturning(null);
@@ -113,15 +151,25 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
     gcTime: 0,
   });
 
-  const visibleProjects = (projects.data ?? []).filter((p) =>
+  const scopedProjects = (projects.data ?? []).filter(
+    (p) => Boolean(p.archived_at) === trash,
+  );
+  const restore = useMutation({
+    mutationFn: (id: string) => restoreProject(orgId, id, csrf),
+    onSuccess: async () => {
+      await projects.refetch();
+      toast.success("Project restored");
+    },
+  });
+  const visibleProjects = scopedProjects.filter((p) =>
     [p.slug, p.config.github_repository_full_name]
       .join(" ")
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
-  const activeProject =
-    visibleProjects.find((p) => p.id === selectedProject) ??
-    (visibleProjects.length === 1 ? visibleProjects[0] : undefined);
+  const activeProject = trash
+    ? undefined
+    : visibleProjects.find((p) => p.id === selectedProject);
 
   const createMut = useMutation({
     mutationFn: (slug: string) => createProject(orgId, slug, csrf),
@@ -138,6 +186,8 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
     mutationFn: (projectId: string) => archiveProject(orgId, projectId, csrf),
     onSuccess: async () => {
       setConfirmArchive(null);
+      setSelectedProject("");
+      setPreview(null);
       await projects.refetch();
       toast.success("Project archived");
     },
@@ -164,7 +214,7 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <select
           aria-label="Workspace"
-          className="field min-w-0 flex-1"
+          className="field min-w-0 max-w-full sm:max-w-52"
           value={orgId}
           onChange={(e) => {
             closeImport();
@@ -179,24 +229,33 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
             </option>
           ))}
         </select>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Refresh projects"
-          onClick={() => void projects.refetch()}
-        >
-          <RefreshCw />
-        </Button>
-        {!importing && (
-          <input
-            className="field min-w-0 flex-1"
-            aria-label="Search projects"
-            placeholder="Search projects"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        {!importing && !activeProject && scopedProjects.length > 0 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Refresh projects"
+            onClick={() => void projects.refetch()}
+          >
+            <RefreshCw />
+          </Button>
         )}
-        {canDeployPreview && !importing && (
+        {!importing &&
+          (activeProject ? (
+            <Button variant="ghost" onClick={() => setSelectedProject("")}>
+              Back to projects
+            </Button>
+          ) : (
+            scopedProjects.length > 0 && (
+              <input
+                className="field min-w-0 flex-1"
+                aria-label="Search projects"
+                placeholder="Search projects"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            )
+          ))}
+        {!trash && canDeployPreview && !activeProject && !importing && (
           <Button
             onClick={() => {
               createMut.reset();
@@ -227,6 +286,14 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
               </Button>
             )}
           </div>
+          {canManage && (
+            <FolderDrop
+              key={"drop" + orgId}
+              org={orgId}
+              csrf={csrf}
+              done={showSite}
+            />
+          )}
           <DeployWizard
             key={orgId}
             callbackFailed={returning === "error"}
@@ -257,26 +324,66 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
               <Button onClick={() => projects.refetch()}>Retry</Button>
             </div>
           )}
-          {projects.data && projects.data.length === 0 && (
+          {projects.data && scopedProjects.length === 0 && (
             <div className="panel space-y-2 p-6 text-sm text-muted-foreground">
-              <p>No projects in this workspace yet.</p>
-              {!canManage && <p>Ask an owner or admin to create a project.</p>}
+              <p>
+                {trash
+                  ? "Trash is empty."
+                  : canManage
+                    ? "Add your first project from GitHub or drop a website folder below."
+                    : "No projects in this workspace yet."}
+              </p>
+              {!trash && !canManage && (
+                <p>Ask an owner or admin to create a project.</p>
+              )}
             </div>
           )}
 
           {projects.data &&
-            projects.data.length > 0 &&
+            scopedProjects.length > 0 &&
             !visibleProjects.length && (
               <p role="status">No projects match your search.</p>
             )}
-          {visibleProjects.length > 0 && (
+          {trash && restore.error && (
+            <p role="alert">{restore.error.message}</p>
+          )}
+          {trash && visibleProjects.length > 0 && (
+            <section className="panel divide-y">
+              <p className="p-5 text-sm text-muted-foreground">
+                Restore a project to return it to Projects. Archiving leaves
+                public sites online.
+              </p>
+              {visibleProjects.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-3 p-5"
+                >
+                  <div className="break-all">
+                    {p.slug}
+                    <p className="text-sm text-muted-foreground">
+                      Archived {new Date(p.archived_at!).toLocaleDateString()}
+                    </p>
+                  </div>
+                  {canManage && (
+                    <Button
+                      disabled={restore.isPending}
+                      onClick={() => restore.mutate(p.id)}
+                    >
+                      Restore
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+          {!trash && !activeProject && visibleProjects.length > 0 && (
             <div
               className="panel divide-y overflow-hidden"
               role="tablist"
               aria-label="Projects"
             >
               {visibleProjects.map((p) => {
-                const active = activeProject?.id === p.id;
+                const active = selectedProject === p.id;
                 return (
                   <Button
                     key={p.id}
@@ -288,7 +395,7 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
                   >
                     <span
                       aria-hidden
-                      className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 font-mono font-semibold uppercase text-primary"
+                      className="grid h-14 w-20 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-cyan-900 to-slate-950 font-mono font-semibold uppercase text-primary"
                     >
                       {p.slug.slice(0, 2)}
                     </span>
@@ -297,7 +404,9 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
                       {p.archived_at && " (archived)"}
                       <span className="mt-1 block truncate text-xs text-muted-foreground">
                         {p.config.github_repository_full_name ??
-                          "No repository connected"}
+                          (p.config.source === "folder"
+                            ? "Folder upload"
+                            : "No repository connected")}
                       </span>
                     </span>
                     <span className="text-xs text-muted-foreground">
@@ -309,6 +418,9 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
             </div>
           )}
 
+          {!trash && !activeProject && canManage && (
+            <FolderDrop key={orgId} org={orgId} csrf={csrf} done={showSite} />
+          )}
           {preview && activeProject?.id === preview.id && (
             <Button asChild>
               <a href={preview.url} target="_blank" rel="noopener noreferrer">
@@ -324,6 +436,7 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
               csrf={csrf}
               canManage={canManage}
               canDeployPreview={canDeployPreview}
+              onReady={(url) => setPreview({ id: activeProject.id, url })}
               onBound={() => void projects.refetch()}
               onArchive={() => {
                 archiveMut.reset();
@@ -372,7 +485,7 @@ function WorkspaceProjects({ csrf }: { csrf: string }) {
         <Modal title="Archive project" close={() => setConfirmArchive(null)}>
           <p className="break-words text-sm">
             Archive <strong>{confirmArchive.slug}</strong>? Archived projects
-            reject new environments, deployments, and variable updates.
+            move to Trash. Any public site stays online.
           </p>
           {archiveMut.error && (
             <p role="alert" className="mt-3 text-sm text-bad">
@@ -402,6 +515,7 @@ function ProjectDetail({
   csrf,
   canManage,
   canDeployPreview,
+  onReady,
   onBound,
   onArchive,
 }: {
@@ -410,6 +524,7 @@ function ProjectDetail({
   csrf: string;
   canManage: boolean;
   canDeployPreview: boolean;
+  onReady: (url: string) => void;
   onBound: () => void;
   onArchive: () => void;
 }) {
@@ -424,7 +539,9 @@ function ProjectDetail({
   });
 
   const activeEnv =
-    envs.data?.find((e) => e.id === selectedEnvId) ?? envs.data?.[0];
+    envs.data?.find((e) => e.id === selectedEnvId) ??
+    envs.data?.find((e) => e.name === "development") ??
+    envs.data?.[0];
 
   const createEnvMut = useMutation({
     mutationFn: (input: { name: string; kind: "production" | "preview" }) =>
@@ -444,7 +561,10 @@ function ProjectDetail({
           <p className="text-xs text-muted-foreground">
             {archived
               ? `Archived ${new Date(project.archived_at!).toLocaleString()}`
-              : "Active project · local rehearsal mode"}
+              : (project.config.github_repository_full_name ??
+                (project.config.source === "folder"
+                  ? "Folder upload"
+                  : "Project overview"))}
           </p>
         </div>
         {canManage && !archived && (
@@ -455,75 +575,129 @@ function ProjectDetail({
         )}
       </div>
 
-      <GitHubPicker
-        orgId={orgId}
-        project={project}
-        csrf={csrf}
-        canManage={canManage}
-        onBound={onBound}
-      />
-
-      <div className="space-y-3 border-t pt-5">
-        <h3 className="font-medium">Environments</h3>
-        {envs.isPending && <p role="status">Loading environments…</p>}
-        {envs.isError && (
-          <p role="alert" className="text-sm text-bad">
-            {envs.error.message}
-          </p>
-        )}
-        {envs.data && (
-          <div className="flex flex-wrap gap-2">
-            {envs.data.map((env) => (
-              <Button
-                key={env.id}
-                variant={activeEnv?.id === env.id ? "default" : "outline"}
-                onClick={() => setSelectedEnvId(env.id)}
-              >
-                {env.name} · {env.kind}
-              </Button>
-            ))}
-          </div>
-        )}
-        {canManage && !archived && (
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const f = new FormData(form);
-              createEnvMut.mutate(
-                {
-                  name: String(f.get("name")),
-                  kind: f.get("kind") as "production" | "preview",
-                },
-                { onSuccess: () => form.reset() },
-              );
+      {canManage && !archived && (
+        <LocalRuntime
+          key={project.id}
+          org={orgId}
+          project={project.id}
+          csrf={csrf}
+        />
+      )}
+      {canDeployPreview &&
+        !archived &&
+        project.config.github_repository_full_name && (
+          <Development
+            org={orgId}
+            project={project}
+            csrf={csrf}
+            manage={canManage}
+            onReady={(url) => {
+              setSelectedEnvId("");
+              void envs.refetch();
+              onReady(url);
             }}
+          />
+        )}
+      {project.production && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+          <div>
+            <h3 className="font-medium">Production</h3>
+            <span className="text-sm text-muted-foreground">
+              main &middot; {project.production.commit.slice(0, 8)}
+            </span>
+          </div>
+          <a
+            href={"https://" + project.production.hostname + "/"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all text-primary underline"
           >
-            <input
-              aria-label="Environment name"
-              name="name"
-              className="field min-w-0 flex-1"
-              required
-              maxLength={63}
-              placeholder="prod or pr-1"
-            />
-            <select aria-label="Environment kind" name="kind" className="field">
-              <option value="preview">Preview</option>
-              <option value="production">Production</option>
-            </select>
-            <Button type="submit" disabled={createEnvMut.isPending}>
-              Add environment
-            </Button>
-          </form>
-        )}
-        {createEnvMut.error && (
-          <p role="alert" className="text-sm text-bad">
-            {createEnvMut.error.message}
-          </p>
-        )}
-      </div>
+            {project.production.hostname} &nearr;
+          </a>
+        </div>
+      )}
+      {canDeployPreview && project.config.github_repository_full_name && (
+        <ProjectBuild
+          org={orgId}
+          repository={project.config.github_repository_full_name}
+          branch={project.config.github_default_branch ?? "main"}
+        />
+      )}
+      <details>
+        <summary>Project settings and environments</summary>
+        <GitHubPicker
+          orgId={orgId}
+          project={project}
+          csrf={csrf}
+          canManage={canManage}
+          onBound={onBound}
+        />
 
+        <div className="space-y-3 border-t pt-5">
+          <h3 className="font-medium">Environments</h3>
+          {envs.isPending && <p role="status">Loading environments…</p>}
+          {envs.isError && (
+            <p role="alert" className="text-sm text-bad">
+              {envs.error.message}
+            </p>
+          )}
+          {envs.data && (
+            <div className="flex flex-wrap gap-2">
+              {envs.data.map((env) => (
+                <Button
+                  key={env.id}
+                  variant={activeEnv?.id === env.id ? "default" : "outline"}
+                  onClick={() => setSelectedEnvId(env.id)}
+                >
+                  {env.name} · {env.kind}
+                </Button>
+              ))}
+            </div>
+          )}
+          {canManage && !archived && (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const f = new FormData(form);
+                createEnvMut.mutate(
+                  {
+                    name: String(f.get("name")),
+                    kind: f.get("kind") as "production" | "preview",
+                  },
+                  { onSuccess: () => form.reset() },
+                );
+              }}
+            >
+              <input
+                aria-label="Environment name"
+                name="name"
+                className="field min-w-0 flex-1"
+                required
+                maxLength={63}
+                placeholder="prod or pr-1"
+              />
+              <select
+                aria-label="Environment kind"
+                name="kind"
+                className="field"
+              >
+                <option value="preview">Preview</option>
+                <option value="production">Production</option>
+              </select>
+              <Button type="submit" disabled={createEnvMut.isPending}>
+                Add environment
+              </Button>
+            </form>
+          )}
+          {createEnvMut.error && (
+            <p role="alert" className="text-sm text-bad">
+              {createEnvMut.error.message}
+            </p>
+          )}
+        </div>
+      </details>
       {activeEnv && (
         <EnvironmentDetail
           key={activeEnv.id}
@@ -663,42 +837,45 @@ function EnvironmentDetail({
           Deployments · {env.name}
         </h3>
         {canDeploy && !archived && (
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const f = new FormData(form);
-              deployMut.mutate(
-                {
-                  commit_sha: String(f.get("commit_sha")),
-                  branch: String(f.get("branch")),
-                },
-                { onSuccess: () => form.reset() },
-              );
-            }}
-          >
-            <input
-              aria-label="Commit SHA"
-              name="commit_sha"
-              className="field min-w-0 flex-1 font-mono text-xs"
-              required
-              minLength={7}
-              maxLength={64}
-              placeholder="abcdef1"
-            />
-            <input
-              aria-label="Branch"
-              name="branch"
-              className="field min-w-0"
-              defaultValue="main"
-              required
-              maxLength={255}
-            />
-            <Button type="submit" disabled={deployMut.isPending}>
-              Queue rehearsal
-            </Button>
-          </form>
+          <details>
+            <summary>Advanced rehearsal</summary>
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const f = new FormData(form);
+                deployMut.mutate(
+                  {
+                    commit_sha: String(f.get("commit_sha")),
+                    branch: String(f.get("branch")),
+                  },
+                  { onSuccess: () => form.reset() },
+                );
+              }}
+            >
+              <input
+                aria-label="Commit SHA"
+                name="commit_sha"
+                className="field min-w-0 flex-1 font-mono text-xs"
+                required
+                minLength={7}
+                maxLength={64}
+                placeholder="abcdef1"
+              />
+              <input
+                aria-label="Branch"
+                name="branch"
+                className="field min-w-0"
+                defaultValue="main"
+                required
+                maxLength={255}
+              />
+              <Button type="submit" disabled={deployMut.isPending}>
+                Queue rehearsal
+              </Button>
+            </form>
+          </details>
         )}
         {(deployMut.error || cancelMut.error || rollbackMut.error) && (
           <p role="alert" className="text-sm text-bad">
@@ -713,7 +890,7 @@ function EnvironmentDetail({
         )}
         {deployments.data && deployments.data.length > 0 && (
           <div className="space-y-2">
-            {deployments.data.map((dep) => (
+            {deployments.data.map((dep, index) => (
               <div
                 key={dep.id}
                 className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
@@ -730,7 +907,23 @@ function EnvironmentDetail({
                     </span>
                   )}
                 </div>
-                {dep.status === "successful" &&
+                {index === 0 &&
+                  env.name === "development" &&
+                  !archived &&
+                  canDeploy &&
+                  !dep.rehearsal &&
+                  dep.status === "successful" && (
+                    <Development
+                      key={dep.id}
+                      org={orgId}
+                      project={project}
+                      csrf={csrf}
+                      manage={canManage}
+                      dep={dep}
+                    />
+                  )}
+                {dep.rehearsal &&
+                  dep.status === "successful" &&
                   /^[a-f0-9]{40}$/.test(dep.commit_sha) &&
                   /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(
                     project.config.github_repository_full_name ?? "",
@@ -787,86 +980,89 @@ function EnvironmentDetail({
       </div>
 
       {canManage && (
-        <div className="space-y-3 border-t pt-5">
-          <h3 className="flex items-center gap-2 font-medium">
-            <Lock size={16} />
-            Encrypted variables · {env.name}
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Stored encrypted with AES-GCM. Plaintext is never returned after
-            saving.
-          </p>
-          {!archived && (
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const f = new FormData(form);
-                putVarMut.mutate(
-                  {
-                    name: String(f.get("name")),
-                    value: String(f.get("value")),
-                  },
-                  { onSuccess: () => form.reset() },
-                );
-              }}
-            >
-              <input
-                aria-label="Variable name"
-                name="name"
-                className="field min-w-0 font-mono text-xs"
-                required
-                pattern="[A-Z][A-Z0-9_]{0,127}"
-                placeholder="DATABASE_URL"
-              />
-              <input
-                aria-label="Variable value"
-                name="value"
-                type="password"
-                autoComplete="off"
-                className="field min-w-0 flex-1"
-                required
-                maxLength={4096}
-                placeholder="Secret value"
-              />
-              <Button type="submit" disabled={putVarMut.isPending}>
-                Save secret
-              </Button>
-            </form>
-          )}
-          {putVarMut.error && (
-            <p role="alert" className="text-sm text-bad">
-              {putVarMut.error.message}
+        <details>
+          <summary>Environment variables</summary>
+          <div className="space-y-3 border-t pt-5">
+            <h3 className="flex items-center gap-2 font-medium">
+              <Lock size={16} />
+              Encrypted variables · {env.name}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Stored encrypted with AES-GCM. Plaintext is never returned after
+              saving.
             </p>
-          )}
-          {variables.data && variables.data.length > 0 && (
-            <div className="space-y-2">
-              {variables.data.map((v) => (
-                <div
-                  key={v.name}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
-                >
-                  <span className="font-mono text-xs font-medium">
-                    {v.name}
-                  </span>
-                  <span className="mr-auto text-muted-foreground">
-                    {v.masked}
-                  </span>
-                  {!archived && (
-                    <Button
-                      variant="ghost"
-                      className="text-bad"
-                      onClick={() => setConfirmDeleteVar(v.name)}
-                    >
-                      Delete
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+            {!archived && (
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const f = new FormData(form);
+                  putVarMut.mutate(
+                    {
+                      name: String(f.get("name")),
+                      value: String(f.get("value")),
+                    },
+                    { onSuccess: () => form.reset() },
+                  );
+                }}
+              >
+                <input
+                  aria-label="Variable name"
+                  name="name"
+                  className="field min-w-0 font-mono text-xs"
+                  required
+                  pattern="[A-Z][A-Z0-9_]{0,127}"
+                  placeholder="DATABASE_URL"
+                />
+                <input
+                  aria-label="Variable value"
+                  name="value"
+                  type="password"
+                  autoComplete="off"
+                  className="field min-w-0 flex-1"
+                  required
+                  maxLength={4096}
+                  placeholder="Secret value"
+                />
+                <Button type="submit" disabled={putVarMut.isPending}>
+                  Save secret
+                </Button>
+              </form>
+            )}
+            {putVarMut.error && (
+              <p role="alert" className="text-sm text-bad">
+                {putVarMut.error.message}
+              </p>
+            )}
+            {variables.data && variables.data.length > 0 && (
+              <div className="space-y-2">
+                {variables.data.map((v) => (
+                  <div
+                    key={v.name}
+                    className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
+                  >
+                    <span className="font-mono text-xs font-medium">
+                      {v.name}
+                    </span>
+                    <span className="mr-auto text-muted-foreground">
+                      {v.masked}
+                    </span>
+                    {!archived && (
+                      <Button
+                        variant="ghost"
+                        className="text-bad"
+                        onClick={() => setConfirmDeleteVar(v.name)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </details>
       )}
 
       {confirmCancel && (

@@ -37,8 +37,7 @@ function SignedOut({ enabled, busy, submit }: Controls & { enabled: boolean }) {
       {enabled ? (
         <>
           <p className="text-sm leading-6 text-muted-foreground">
-            Continue with a verified Google account to manage your profile and
-            active sessions.
+            Sign in to open your projects and test a new branch.
           </p>
           <Button disabled={busy} onClick={() => submit({ path: "start" })}>
             {busy ? "Connecting…" : "Continue with Google"}
@@ -280,8 +279,8 @@ export function AccountPanel() {
       )}
       {data.account && (
         <Button asChild>
-          <Link href="/workspaces">
-            Manage workspaces <ArrowRight />
+          <Link href="/projects">
+            Open projects <ArrowRight />
           </Link>
         </Button>
       )}

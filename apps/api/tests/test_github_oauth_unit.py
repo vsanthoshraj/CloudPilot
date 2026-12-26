@@ -484,3 +484,17 @@ def test_github_oauth_flow_browse_auto_analyze_download_and_deploy(monkeypatch) 
     finally:
         client.close()
         engine.dispose()  # type: ignore[attr-defined]
+
+
+def test_static_recipe_assets() -> None:
+    from cloudpilot.github_oauth import TreeEntry, static_dockerfile
+
+    recipe = static_dockerfile(
+        [
+            TreeEntry(name=n, path=n, type="file")
+            for n in ("index.html", "style.css", ".env", "app.js", "bad\nRUN fail.js")
+        ]
+        + [TreeEntry(name=n, path=n, type="dir") for n in ("img", ".git", "node_modules")]
+    )
+    assert "COPY style.css " in recipe and "COPY img/ " in recipe and "COPY app.js " in recipe
+    assert recipe.count("COPY ") == 4 and "RUN" not in recipe

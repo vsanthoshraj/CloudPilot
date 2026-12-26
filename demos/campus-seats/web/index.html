@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Campus Seats · Workshop day</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <strong><span aria-hidden="true">✳</span> Campus Seats</strong
+      ><small>Graduation demo</small>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Workshop day / 01</p>
+          <h1>Find your seat.</h1>
+          <p>
+            Pick a session to join. Your bookings stay linked to this browser.
+          </p>
+        </div>
+        <div class="ticket">
+          <small>Your bookings</small><output id="count">—</output>
+        </div>
+      </section>
+      <div class="toolbar">
+        <h2>Today's sessions</h2>
+        <button id="refresh">Refresh</button>
+      </div>
+      <p id="notice" role="status">Loading workshops…</p>
+      <div id="list"></div>
+      <template id="card">
+        <article>
+          <time></time>
+          <div>
+            <h3></h3>
+            <small></small>
+          </div>
+          <span></span>
+          <button></button>
+        </article>
+      </template>
+    </main>
+    <footer>Student showcase · Sample events only</footer>
+  </body>
+</html>

@@ -165,6 +165,12 @@ export default function Dashboard() {
             <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
               Demo workspace
             </span>
+            <Link
+              href="/projects"
+              className="ml-auto text-sm font-medium text-primary underline underline-offset-4"
+            >
+              Open my projects
+            </Link>
           </div>
           <p className="-mt-3 text-sm text-muted-foreground">
             Sample projects and deployments. Only service health uses live data.

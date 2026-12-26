@@ -1,5 +1,64 @@
 # Changelog
 
+## Campus Seats dashboard - 2026-12-26
+
+Added Campus Seats branch health, preview links and develop-only rebuild controls to Projects.
+
+## Paired Campus Seats launcher - 2026-12-25
+
+Added an operator-only Campus Seats pair launcher and rejection tests for unsupported Compose inputs. CI discovers the complete builder suite.
+
+## Local development pairs - 2026-12-25
+
+Added optional paired startup to the local agent and clean develop checkout checks before promotion.
+
+## Graduation examples - 2026-12-25
+
+Published Orbit and Campus Seats with separate main and develop branches. Added a [local walkthrough and costed hosting proposal](docs/development/graduation-plan.md). Campus Seats currently runs through standalone Compose.
+
+## Dashboard control of local Docker - 2026-12-25
+
+- Added a session-bound host agent, branch deployment controls, health status, recent activity and rollback. Preserved the manual snapshot reader.
+- Simplified project sign-in, first-project guidance and navigation. Removed redundant instructions from the saved report page.
+- Added disposable browser coverage for a real local build and API checks for access, code expiry, replay, duplicate jobs and stale revisions.
+
+## Local branch deployments - 2026-12-24
+
+- Added a trusted Git worktree runner, separate resource-limited app containers, local gateways, HTTP checks, local fast-forward promotion, runtime rollback, logs, stats and cleanup.
+- Added a Local branches snapshot viewer, disposable example, college report, slides and local sharing guide.
+- GitHub merges now require a current independent review and successful cloudpilot-check.yml push for the exact develop commit. Missing GitHub evidence blocks the merge.
+
+## Web navigation and preview feedback - 2026-12-24
+
+- Made Projects accessible from every public page on mobile and desktop. Separated sample dashboard navigation from the project entry point and corrected the setup guide.
+- Clarified local preview duration and the GitHub merge action. Added keyboard navigation and hosted launch failure and retry checks.
+
+## Private development hosting and release checks - 2026-12-24
+
+- Added Open private site for configured GitHub projects, with a signed handoff to an isolated Pages Worker. The site follows develop on each new launch.
+- Added disposable Docker checks and a reviewed static release workflow to Ocean-Cup PR #4. Image fixes remain on develop. Production automation awaits configuration and merge.
+
+## Workspace navigation, Dockerfiles and static hosting - 2026-12-24
+
+- Added shared navigation for Projects, Activity, Team settings, Trash and Account. Workspace owners and administrators can restore archived projects.
+- Restored advanced Dockerfile controls for static repositories and added a Dockerfile download to existing projects. Preserve the extensionless filename in Chromium and include common public asset folders in generated images.
+- Published Ocean Cup main (7da8fd3) to Cloudflare Pages with explicit approval. The public site serves the reviewed static files. The local preview and Docker image have separate lifecycles.
+
+## Ocean Cup verification - 2026-12-24
+
+- Raised the aggregate GitHub static file limit to 12 MiB and accepted parentheses in filenames. Direct uploads remain capped at 2 MiB.
+- Tested the pinned develop archive locally. GitHub PR #4 remains open with four missing image references documented.
+
+## Private static projects - 2026-12-24
+
+- Added folder and HTML selection, drag and drop, and static GitHub previews on separate loopback subdomains.
+- Added explicit develop creation, tested-commit pull requests and owner or admin merge actions. GitHub writes were tested with fixtures only.
+- Simplified Projects navigation and restored the selected project after a refresh. See docs/PROJECT_STATUS.md for evidence and limits.
+
+## Static repository previews · 2026-12-24
+
+- Added commit-pinned local stylesheets and partial rendering when files are missing. Repeated stylesheet paths are fetched once. Verified with 30 web unit tests and 20 desktop/mobile checks.
+
 - Show GitHub callback errors only after confirming that the workspace is disconnected. Clear stale callback warnings when leaving the import flow.
 
 ## GitHub authorization configuration · 2026-12-21

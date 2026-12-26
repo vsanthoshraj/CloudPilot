@@ -1,6 +1,16 @@
 import { z } from "zod";
 
 export const projectSchema = z.object({
+  preview_hostname: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{0,62}\.pages\.dev$/)
+    .nullish(),
+  production: z
+    .object({
+      hostname: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}\.pages\.dev$/),
+      commit: z.string().regex(/^[a-f0-9]{40}$/),
+    })
+    .nullish(),
   id: z.uuid(),
   organization_id: z.uuid(),
   slug: z.string(),
@@ -94,6 +104,20 @@ export async function archiveProject(
 ): Promise<Project> {
   return expectJson(
     await fetch(`${orgBase(orgId)}/${projectId}/archive`, {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrf },
+    }),
+    projectSchema,
+  );
+}
+
+export async function restoreProject(
+  orgId: string,
+  projectId: string,
+  csrf: string,
+): Promise<Project> {
+  return expectJson(
+    await fetch(`${orgBase(orgId)}/${projectId}/restore`, {
       method: "POST",
       headers: { "X-CSRF-Token": csrf },
     }),

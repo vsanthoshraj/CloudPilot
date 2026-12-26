@@ -5,6 +5,7 @@ const VAR_NAME = "[A-Z][A-Z0-9_]{0,127}";
 
 const routes: Record<string, RegExp[]> = {
   GET: [
+    new RegExp(`^${UUID}/projects/${UUID}/runtime$`),
     new RegExp(`^${UUID}/access$`),
     new RegExp(`^${UUID}/summary$`),
     new RegExp(`^${UUID}/notifications$`),
@@ -18,9 +19,12 @@ const routes: Record<string, RegExp[]> = {
     new RegExp(`^${UUID}/projects/${UUID}/environments/${UUID}/variables$`),
   ],
   POST: [
+    new RegExp(`^${UUID}/projects/${UUID}/runtime(?:/pair|/disconnect)?$`),
+    new RegExp(`^${UUID}/projects/${UUID}/development$`),
+    new RegExp(`^${UUID}/projects/sites$`),
     new RegExp(`^${UUID}/previews/cleanup$`),
     new RegExp(`^${UUID}/projects$`),
-    new RegExp(`^${UUID}/projects/${UUID}/archive$`),
+    new RegExp(`^${UUID}/projects/${UUID}/(archive|restore)$`),
     new RegExp(`^${UUID}/projects/${UUID}/environments$`),
     new RegExp(`^${UUID}/projects/${UUID}/environments/${UUID}/deployments$`),
     new RegExp(
@@ -89,7 +93,10 @@ async function proxy(
     const contentType = request.headers.get("content-type");
     if (contentType?.startsWith("application/json")) {
       const text = await request.text();
-      if (new TextEncoder().encode(text).byteLength > MAX_BYTES) {
+      if (
+        new TextEncoder().encode(text).byteLength >
+        (path.endsWith("/sites") ? 3200000 : MAX_BYTES)
+      ) {
         return new Response(null, { status: 413, headers: safeHeaders });
       }
       body = text;

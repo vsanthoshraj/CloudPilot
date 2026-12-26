@@ -14,21 +14,21 @@ import { Stack } from "@/components/stack";
 const features = [
   {
     Icon: Boxes,
-    title: "Project overview",
-    body: "See each project’s latest release, source branch and target environment in one place.",
-    href: "/dashboard#projects",
+    title: "Import a project",
+    body: "Connect GitHub or drop a folder to preview a static site locally.",
+    href: "/projects",
   },
   {
     Icon: GitPullRequest,
-    title: "Deployment history",
-    body: "Trace a release back to its commit and compare preview builds with production.",
-    href: "/dashboard#deployments",
+    title: "Review activity",
+    body: "Check workspace activity and follow deployment progress.",
+    href: "/operations",
   },
   {
     Icon: Activity,
-    title: "Service health",
-    body: "Check the local API, database and Redis connection directly from your workspace.",
-    href: "/dashboard#health",
+    title: "Sample dashboard",
+    body: "Explore sample releases and check live API, database and Redis health.",
+    href: "/dashboard",
   },
 ];
 
@@ -41,21 +41,21 @@ export default function Home() {
           <div className="relative z-10">
             <div className="eyebrow">
               <span className="size-2 rounded-full bg-primary ring-4 ring-primary/10" />
-              Developer preview
+              Deploy locally
             </div>
             <h1 className="mt-6">
               From commit
               <br />
-              <span className="text-primary">to cloud.</span>
+              <span className="text-primary">to running app.</span>
             </h1>
             <p className="mt-6 max-w-[470px] text-base sm:text-lg leading-relaxed text-muted-foreground">
-              Explore a single workspace for GitHub projects, branch previews,
-              and production releases on AWS.
+              Import a GitHub project or drop a website folder. Test changes
+              locally before you publish.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg">
-                <Link href="/dashboard">
-                  Explore dashboard <ArrowRight />
+                <Link href="/projects">
+                  Open projects <ArrowRight />
                 </Link>
               </Button>
               <Button asChild variant="outline" size="lg">
@@ -65,9 +65,6 @@ export default function Home() {
                 </Link>
               </Button>
             </div>
-            <p className="mt-5 text-xs sm:text-sm text-muted-foreground">
-              Sample deployments · No cloud account required
-            </p>
           </div>
           <Stack />
         </section>
@@ -101,13 +98,13 @@ export default function Home() {
         <section className="wrap py-20" id="workflow">
           <div className="eyebrow">How it works</div>
           <h2 className="mt-4 text-4xl font-semibold tracking-tight">
-            Follow a sample release
+            Test a branch before merging
           </h2>
           <ol className="my-9 grid gap-8 md:grid-cols-3">
             {[
-              "Choose a demo workspace and select a project.",
-              "Find its latest commit in the deployment history.",
-              "Open the release to review its status and duration.",
+              "Connect GitHub and select a repository in Projects.",
+              "Preview develop and check the changes on desktop and mobile.",
+              "Submit the tested commit for review. Publishing requires a configured release workflow.",
             ].map((item, i) => (
               <li key={item} className="flex gap-4 text-muted-foreground">
                 <span className="font-mono text-primary">0{i + 1}</span>

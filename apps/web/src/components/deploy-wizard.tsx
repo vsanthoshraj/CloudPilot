@@ -1,4 +1,5 @@
 "use client";
+import { publishSite } from "./folder-drop";
 
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
@@ -39,15 +40,7 @@ function slugifyRepo(name: string): string {
   return slug || "app";
 }
 
-function downloadText(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+import { downloadText } from "@/lib/download-text";
 
 export function DeployWizard({
   callbackFailed = false,
@@ -154,6 +147,27 @@ export function DeployWizard({
       autoAnalyzeRepo(orgId, input.repo.owner, input.repo.name, input.ref),
   });
 
+  const [containerMode, setContainerMode] = useState(false);
+  const supportsStatic =
+    analysis?.file_tree.some(
+      (f) => f.path === "index.html" || f.path === "./index.html",
+    ) &&
+    !analysis.file_tree.some((f) =>
+      ["Dockerfile", "package.json", "requirements.txt"].includes(f.path),
+    );
+  const staticSite = supportsStatic && !containerMode;
+  const siteMut = useMutation({
+    mutationFn: () =>
+      publishSite(orgId, csrf, {
+        slug: projectSlug,
+        source: {
+          repository: selectedRepo!.owner + "/" + selectedRepo!.name,
+          branch: selectedBranch,
+          sha: analysis!.commit_sha,
+        },
+      }),
+    onSuccess: (res) => onDeployed(res.project_id, res.preview_url),
+  });
   const deployMut = useMutation({
     mutationFn: () =>
       deployRepoLocal(
@@ -185,6 +199,7 @@ export function DeployWizard({
   });
 
   function pickRepo(repo: UserRepo, ref = repo.default_branch) {
+    setContainerMode(false);
     setSelectedRepo(repo);
     setSelectedBranch(ref);
     setProjectSlug(slugifyRepo(repo.name));
@@ -192,6 +207,7 @@ export function DeployWizard({
     setDockerfile("");
     setPreviewPath(null);
     setDeployResult(null);
+    siteMut.reset();
     deployMut.reset();
     // Per-call callbacks only apply to the latest selection.
     analyzeMut.mutate(
@@ -384,7 +400,11 @@ export function DeployWizard({
                     return (
                       <button
                         key={repo.id}
-                        disabled={repo.archived || deployMut.isPending}
+                        disabled={
+                          repo.archived ||
+                          deployMut.isPending ||
+                          siteMut.isPending
+                        }
                         type="button"
                         onClick={() => pickRepo(repo)}
                         className="flex w-full cursor-pointer items-center justify-between gap-2 p-4 text-left text-sm transition-colors hover:bg-muted disabled:opacity-60"
@@ -437,7 +457,7 @@ export function DeployWizard({
             <div className="min-w-0 space-y-4 border-t pt-5">
               <Button
                 variant="ghost"
-                disabled={deployMut.isPending}
+                disabled={deployMut.isPending || siteMut.isPending}
                 onClick={() => {
                   setSelectedRepo(null);
                   setAnalysis(null);
@@ -456,7 +476,7 @@ export function DeployWizard({
                     aria-label="Repository branch"
                     className="field"
                     value={selectedBranch}
-                    disabled={deployMut.isPending}
+                    disabled={deployMut.isPending || siteMut.isPending}
                     onChange={(e) => pickRepo(selectedRepo, e.target.value)}
                   >
                     {(
@@ -520,7 +540,7 @@ export function DeployWizard({
                       Reviewed commit <code>{analysis.commit_sha}</code>
                     </p>
                   )}
-                  {analysis && (
+                  {analysis && !staticSite && (
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
                         <h3 className="text-sm font-medium">
@@ -609,42 +629,70 @@ export function DeployWizard({
 
                   {/* Step 4: Editable Dockerfile & Local Deploy */}
                   <div className="space-y-3 border-t pt-4">
-                    <details
-                      open={!analysis?.plan?.dockerfile}
-                      className="rounded-lg border p-3"
-                    >
-                      <summary className="cursor-pointer text-sm font-medium">
-                        Advanced build settings
-                      </summary>
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <label
-                          htmlFor="wizard-dockerfile"
-                          className="text-sm font-medium"
-                        >
-                          Dockerfile (review or edit before building)
-                        </label>
-                        {dockerfile && (
-                          <Button
-                            variant="outline"
-                            onClick={() =>
-                              downloadText("Dockerfile", dockerfile)
-                            }
-                          >
-                            <Download />
-                            Download Dockerfile
-                          </Button>
+                    {analysis && (
+                      <details
+                        open={!analysis?.plan?.dockerfile}
+                        className="rounded-lg border p-3"
+                      >
+                        <summary className="cursor-pointer text-sm font-medium">
+                          Advanced build settings
+                        </summary>
+                        {supportsStatic && (
+                          <label className="mt-4 block text-sm">
+                            Deployment method
+                            <select
+                              className="field ml-2 max-w-full"
+                              value={containerMode ? "docker" : "static"}
+                              onChange={(e) =>
+                                setContainerMode(e.target.value === "docker")
+                              }
+                            >
+                              <option value="static">Static site</option>
+                              <option value="docker">Dockerfile</option>
+                            </select>
+                          </label>
                         )}
-                      </div>
-                      <textarea
-                        id="wizard-dockerfile"
-                        rows={10}
-                        className="field w-full font-mono text-xs"
-                        value={dockerfile}
-                        onChange={(e) => setDockerfile(e.target.value)}
-                        placeholder='FROM node:22-bookworm-slim&#10;WORKDIR /app&#10;COPY . .&#10;USER node&#10;EXPOSE 3000&#10;CMD ["npm", "start"]'
-                      />
-                    </details>
-                    {analysis?.policy &&
+                        <p className="mt-3 text-sm text-muted-foreground">
+                          {staticSite
+                            ? "Static previews serve files directly. Choose Dockerfile to use these settings."
+                            : status.data.builder_enabled
+                              ? "The isolated builder will use the Dockerfile below."
+                              : "No isolated builder is connected. You can download the Dockerfile or run a rehearsal. Rehearsals do not build images."}
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          <label
+                            htmlFor="wizard-dockerfile"
+                            className="text-sm font-medium"
+                          >
+                            Dockerfile (review or edit before building)
+                          </label>
+                          {dockerfile && (
+                            <Button
+                              variant="outline"
+                              onClick={() =>
+                                downloadText("Dockerfile", dockerfile)
+                              }
+                            >
+                              <Download />
+                              Download Dockerfile
+                            </Button>
+                          )}
+                        </div>
+                        <textarea
+                          id="wizard-dockerfile"
+                          rows={10}
+                          className="field w-full font-mono text-xs"
+                          value={dockerfile}
+                          onChange={(e) => {
+                            setDockerfile(e.target.value);
+                            if (supportsStatic) setContainerMode(true);
+                          }}
+                          placeholder='FROM node:22-bookworm-slim&#10;WORKDIR /app&#10;COPY . .&#10;USER node&#10;EXPOSE 3000&#10;CMD ["npm", "start"]'
+                        />
+                      </details>
+                    )}
+                    {!staticSite &&
+                      analysis?.policy &&
                       !analysis.policy.passed &&
                       dockerfile === analysis.plan?.dockerfile && (
                         <ul
@@ -676,27 +724,45 @@ export function DeployWizard({
                           disabled={
                             branches.isPending ||
                             !analysis ||
-                            !dockerfile.trim() ||
+                            (!staticSite && !dockerfile.trim()) ||
                             !projectSlug.trim() ||
-                            deployMut.isPending
+                            deployMut.isPending ||
+                            siteMut.isPending
                           }
-                          onClick={() => deployMut.mutate()}
+                          onClick={() =>
+                            staticSite ? siteMut.mutate() : deployMut.mutate()
+                          }
                         >
                           <Rocket />
-                          {deployMut.isPending
-                            ? "Building & deploying…"
-                            : status.data.builder_enabled
-                              ? "Deploy locally"
-                              : "Import and run rehearsal"}
+                          {siteMut.isPending
+                            ? "Preparing preview..."
+                            : deployMut.isPending
+                              ? status.data.builder_enabled
+                                ? "Building and deploying..."
+                                : "Queuing rehearsal..."
+                              : staticSite
+                                ? "Deploy preview"
+                                : status.data.builder_enabled
+                                  ? "Deploy locally"
+                                  : "Import and run rehearsal"}
                         </Button>
                       )}
                     </div>
-                    {!status.data.builder_enabled && (
-                      <p className="text-xs text-muted-foreground">
-                        This workspace runs local rehearsals. Importing creates
-                        a project and simulates deployment without publishing
-                        it.
+                    {siteMut.error && (
+                      <p role="alert">{siteMut.error.message}</p>
+                    )}
+                    {staticSite ? (
+                      <p className="text-sm text-muted-foreground">
+                        Private local preview for 15 minutes. No build required.
                       </p>
+                    ) : (
+                      !status.data.builder_enabled && (
+                        <p className="text-xs text-muted-foreground">
+                          This workspace runs local rehearsals. Importing
+                          creates a project and simulates deployment without
+                          publishing it.
+                        </p>
+                      )
                     )}
                     {deployMut.error && (
                       <p role="alert" className="text-sm text-bad">

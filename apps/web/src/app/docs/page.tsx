@@ -10,12 +10,34 @@ export default function Docs() {
           Explore CloudPilot locally
         </h1>
         <p>
-          The dashboard is a public, read-only preview. Workspaces, projects,
-          releases and metrics are examples. GitHub connections and AWS
-          deployments are planned.
+          Sign in from{" "}
+          <Link className="text-primary underline" href="/account">
+            Account
+          </Link>
+          , then open{" "}
+          <Link className="text-primary underline" href="/projects">
+            Projects
+          </Link>
+          . Choose Add new project to connect GitHub or drop a folder with an
+          index.html file for a local static preview.
         </p>
         <h2 className="mb-3 mt-10 text-2xl font-semibold">
-          Tour the workspace
+          Test changes on develop
+        </h2>
+        <p>
+          Use the local preview to test a commit and submit it for review. For
+          configured projects, Open private site loads the latest develop commit
+          for ten minutes. Reopen it from Projects after expiry or to see a
+          newer commit.
+        </p>
+        <p className="mt-4">
+          A rehearsal simulates a deployment. Downloading a Dockerfile saves a
+          build recipe. Neither action publishes your site. Production
+          publishing requires a separate release workflow after review and merge
+          into main.
+        </p>
+        <h2 className="mb-3 mt-10 text-2xl font-semibold">
+          Tour the read-only demo
         </h2>
         <ol className="list-decimal space-y-3 pl-5">
           <li>

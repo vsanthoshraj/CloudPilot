@@ -1,0 +1,79 @@
+name: CloudPilot approved static release
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+concurrency:
+  group: cloudpilot-production
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.event.pull_request.merged && github.event.pull_request.head.ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require review of the exact head and current merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          test "$MERGE_SHA" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cloudpilot-check.yml/runs?event=push&branch=develop&head_sha=$HEAD_SHA" |
+            jq -e --arg sha "$HEAD_SHA" '.workflow_runs[0] | .head_sha == $sha and .conclusion == "success"'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$MERGE_SHA"
+          test "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json reviewDecision --jq .reviewDecision)" = APPROVED
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" | jq -se --arg sha "$HEAD_SHA" 'add | group_by(.user.id) | map(map(select(.state != "COMMENTED")) | last) | any(.state=="APPROVED" and .commit_id==$sha)'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Stage static data only
+        run: |
+          python -I - <<'PY'
+          import os, re, shutil
+          from pathlib import Path
+          root = Path.cwd()
+          dest = Path(os.environ["RUNNER_TEMP"]) / "cp-site"
+          dest.mkdir()
+          count = size = 0
+          for path in root.rglob("*"):
+              rel = path.relative_to(root)
+              if path.is_symlink() or not path.is_file():
+                  continue
+              if any(not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.() -]*", part) or part.lower()=="node_modules" for part in rel.parts):
+                  continue
+              if path.suffix.lower() not in ".html .css .js .mjs .png .jpg .jpeg .gif .webp .svg .ico .woff .woff2 .avif".split():
+                  continue
+              if path.name.lower() == "_worker.js":
+                  continue
+              size += path.stat().st_size
+              count += 1
+              if count > 200 or size > 12*1024*1024:
+                  raise SystemExit("Static release exceeds limits")
+              (dest/rel).parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(path, dest/rel)
+          if not (dest/"index.html").read_bytes().strip():
+              raise SystemExit("Empty site")
+          PY
+      - name: Publish reviewed static files
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: ${{ vars.PAGES_PROJECT }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          [[ "$PROJECT" =~ ^[a-z0-9-]+$ ]]
+          npx --yes wrangler@4.58.0 pages deploy ./cp-site --project-name="$PROJECT" --branch=main --commit-hash="$GITHUB_SHA"

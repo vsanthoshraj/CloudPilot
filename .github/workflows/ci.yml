@@ -37,7 +37,7 @@ jobs:
           uv run --locked ruff format --check . ../worker
           uv run --locked mypy
           uv run --locked python -m pytest -m 'not integration'
-          uv run --locked python -m pytest ../builder/test_builder.py
+          uv run --locked python -m pytest ../builder
           uv export --locked --no-dev --no-emit-project -o "$RUNNER_TEMP/runtime.txt" --quiet
           uvx pip-audit --require-hashes --disable-pip -r "$RUNNER_TEMP/runtime.txt"
       - name: Check web
@@ -50,6 +50,8 @@ jobs:
           npm run typecheck
           npm test
           npx playwright install --with-deps --only-shell chromium
+      - name: Verify private preview gateway
+        run: node --test infrastructure/preview/worker.test.mjs
       - name: Generate disposable local configuration
         shell: pwsh
         run: ./scripts/setup.ps1

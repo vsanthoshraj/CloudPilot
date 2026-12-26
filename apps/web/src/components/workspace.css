@@ -1,0 +1,105 @@
+.workspace.dark {
+  --background: #101110;
+  --card: #191a19;
+  --muted: #252624;
+  --foreground: #f8f8f6;
+  --muted-foreground: #bbbdb7;
+  --border: #343632;
+  --primary: #38dce2;
+  background: var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  color-scheme: dark;
+}
+.workspace aside {
+  background: #0b0c0b;
+  padding: 26px 18px;
+  border-right: 1px solid var(--border);
+}
+.workspace nav {
+  display: grid;
+  gap: 6px;
+  margin-top: 38px;
+}
+.workspace nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.workspace nav svg {
+  width: 18px;
+  height: 18px;
+}
+.workspace nav a[aria-current],
+.workspace nav a:hover {
+  background: #181b19;
+  color: var(--primary);
+}
+.workspace main {
+  padding: clamp(16px, 3vw, 54px);
+  width: 100%;
+  max-width: 1540px;
+  margin: auto;
+  margin-top: 0;
+  min-width: 0;
+}
+.workspace .bg-primary.text-white {
+  background: var(--primary);
+  color: #04282b;
+  border-radius: 24px;
+  font-weight: 600;
+}
+.workspace .field {
+  background: #141514;
+  color: var(--foreground);
+  border-color: #494b46;
+}
+.workspace .panel {
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: none;
+}
+.workspace [role="tablist"] button:nth-child(even) {
+  background: #20211f;
+}
+.workspace [role="tablist"] button:hover {
+  background: #2b2d29;
+}
+.workspace summary {
+  cursor: pointer;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  padding-block: 10px;
+}
+@media (max-width: 780px) {
+  .workspace.dark {
+    display: block;
+  }
+  .workspace aside {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .workspace nav {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    gap: 0;
+  }
+  .workspace nav a {
+    padding: 7px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .workspace nav svg {
+    display: none;
+  }
+  .workspace .panel {
+    padding-inline: 12px;
+  }
+}

@@ -25,8 +25,7 @@ export function Header() {
         <Brand />
         <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
           <Link href="/#features">Features</Link>
-          <Link href="/projects">Projects</Link>
-          <Link href="/operations">Operations</Link>
+          <Link href="/operations">Activity</Link>
           <Link href="/analyze">Analyze</Link>
           <Link href="/docs">Docs</Link>
         </nav>
@@ -42,8 +41,8 @@ export function Header() {
             asChild
             className="bg-foreground px-2 text-background hover:bg-foreground/85 sm:px-4"
           >
-            <Link href="/dashboard">
-              Dashboard <ArrowUpRight className="max-[410px]:hidden" />
+            <Link href="/projects">
+              Projects <ArrowUpRight className="max-[410px]:hidden" />
             </Link>
           </Button>
         </div>

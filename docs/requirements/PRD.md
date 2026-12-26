@@ -1,5 +1,11 @@
 # Product requirements
 
+Owners and administrators can pair their own signed-in session and a trusted host repository to one active project. Support local main and develop actions from Projects. Check access, source revision and job ownership. Never accept a host path or arbitrary shell command from a browser. Keep offline reports read-only. The local operator chooses whether dependency installation can use the network.
+
+For local college demonstrations, keep two branch environments on loopback. Source changes belong to the develop Git worktree. Build committed revisions, verify the candidate before replacement and reject stale promotion. The operator may fast-forward a local demo only with the tested SHA. Shared GitHub merges require independent review and a successful develop push check. See [requirements and evidence](../development/college-report.md).
+
+Public pages must provide a keyboard-accessible route to Projects on desktop and mobile. Clearly distinguish sample data, local previews, hosted development and verified production. A merge action must not imply it records an independent review.
+
 Local rehearsals must remain distinguishable from real releases. They must respect cancellation, expiry and project archival. Rollback must reuse a successful rehearsal from the same environment. Simulation success provides no evidence of a real build, scan or deployment.
 
 An interrupted local rehearsal must resume from the last committed stage after worker restart. Each transition must appear once in the ordered event history. A cancelled rehearsal must remain cancelled.
@@ -33,8 +39,40 @@ The module IDs map to the [software specification](SRS.md). See [project status]
 
 ## Experience rules
 
+Successful repository releases with a full Git commit should offer an on-demand static snapshot. Keep it separate from published previews, use the exact release commit for every file, and report missing styles without blocking the available HTML.
+
 Projects opens on a searchable list. Add new project guides the user through GitHub authorization, repository selection, then branch and build review. The customer never enters installation numbers, client IDs or secrets. Unavailable repositories, missing commits and stale reviews need actionable messages. A rehearsal must be labeled before submission. Empty project creation remains available separately.
 
 Repository review must identify the exact commit used for analysis, file previews and downloads. When the branch moves after review, the wizard must require a fresh review before building. Only an active preview in the authorized workspace may receive a local build. The control plane must reject incomplete builder evidence.
 
 Use original graphics and accessible, responsive controls. Show progress, failure, unavailable capabilities and empty data honestly. All visible actions must work. Confirm destructive mutations. Require authentication, server-side permissions and auditability before connecting real data.
+
+## Developer workflow
+
+Open Projects on a searchable list. Support keyboard selection, dropping a published folder, choosing a folder, selecting a single HTML file or importing from GitHub. Require index.html at the root for local static delivery. Show a private URL with working relative assets. Keep manual environment setup and rehearsals secondary.
+
+For a connected project, preview develop and offer explicit creation from main when missing. Only authorized developers or managers may open the temporary preview. Require testing confirmation before requesting review. Validate repository, branches and tested commit before owner or admin approval. Refuse stale reviews. A successful merge alone must never imply publication.
+
+GitHub static previews accept up to 200 supported files totaling 12 MiB, including asset names with spaces and parentheses. Browser uploads retain the separate 2 MiB cap.
+
+## Hosting and project management
+
+Authenticated workspace pages share a sidebar and highlight the current section. Move archived projects to Trash. Owners and admins can restore a project in its own workspace. Neither operation changes the published site. Show a configured production link only for the matching project ID and repository.
+
+Keep static deployment separate from Docker builds. Expose advanced settings on GitHub import and let project users inspect and download the recipe for the current branch. Label a rehearsal before and during submission. A downloaded Dockerfile must retain its exact name.
+
+For an explicitly configured public repository, let authorized developers open the current develop commit on a stable private hostname. Anonymous requests must fail for every path. Keep production separate and require a reviewed, successfully checked develop commit merged into main before automatic publication.
+
+## Graduation acceptance target (planned)
+
+Import Orbit and Campus Seats from a local folder or GitHub. Detect the approved three-tier profile before static HTML. Show separate healthy main and develop URLs. A develop booking must leave main unchanged. Require the reviewed revision to match passing checks before promotion. See the [plan](../development/graduation-plan.md).
+
+Local single-app development pairs must preserve main while editing develop. Require explicit approval of a healthy tested SHA and clean checkouts before local fast-forward promotion.
+
+## Paired Campus Seats launcher - 2026-12-25
+
+Campus Seats local acceptance requires independent web, API and PostgreSQL services per branch. Reject unreviewed manifests before startup, retain branch data on rebuild and leave main untouched by development changes.
+
+## Campus Seats dashboard - 2026-12-26
+
+For Campus Seats show branch-specific web, API and database health. Require healthy services and a known deployed commit for preview links. Restrict dashboard rebuilds to develop.
