@@ -59,6 +59,11 @@ Published Orbit and Campus Seats with separate main and develop branches. Added 
 
 - Added commit-pinned local stylesheets and partial rendering when files are missing. Repeated stylesheet paths are fetched once. Verified with 30 web unit tests and 20 desktop/mobile checks.
 
+## Unreleased — community readiness
+
+- Clarified local preview limitations and repaired README encoding.
+- Added security reporting, community standards, issue and PR templates, contributor onboarding and public readiness roadmap. No runtime changes or new test results. License decision remains pending.
+
 - Show GitHub callback errors only after confirming that the workspace is disconnected. Clear stale callback warnings when leaving the import flow.
 
 ## GitHub authorization configuration · 2026-12-21

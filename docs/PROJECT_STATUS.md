@@ -18,6 +18,10 @@ A disposable local clone launched six healthy containers. A committed develop-on
 
 Next task - add a reviewed Campus Seats profile to local project detection with refusal tests for unsafe manifests before implementing multi-service launch.
 
+## Community readiness review — 2026-12-22
+
+Documentation-only review: README preview boundaries clarified, community and reporting guides and contribution templates added. See [public roadmap](community-roadmap.md) for outstanding gates and CI recommendations. Historical verification entries below remain historical; the repository now has a GitHub remote. No runtime tests were rerun for this review. License, live provider verification, customer build isolation and production release remain pending. Next: maintainer review of the documentation PR and license decision.
+
 Updated 2026-12-25 - Local Docker controls in Projects
 
 ## Resume here

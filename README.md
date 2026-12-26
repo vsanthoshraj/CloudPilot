@@ -1,5 +1,22 @@
 # CloudPilot
 
+CloudPilot is a local-first developer preview of a self-service application deployment platform. It aims to simplify repository onboarding, configuration review and release management for developers and small teams.
+
+**Status: development preview (0.4.0, unreleased). Not production-ready.** Do not expose the local Compose stack to the internet or run untrusted workloads.
+
+## What you can explore
+
+- Guided GitHub repository and branch selection, commit-bound configuration review and local deployment rehearsals. Optional GitHub App configuration is required; end-to-end live import remains a verification gate.
+- Project and environment management, simulated cancellation and rollback, and release event history.
+- Optional Google sign-in, workspace membership, in-app invitations and session management. Live Google consent remains unverified.
+- Sample public dashboard, dependency readiness checks and rule-based capacity recommendations.
+
+Rehearsals simulate release stages without executing repository code. The optional builder has no host Docker socket and cannot build customer images with default configuration. Live deployment, isolated customer builds, production promotion and AWS provisioning remain pending.
+
+Open [Projects](http://127.0.0.1:3100/projects) and choose **Add new project** for guided import, or **Create empty project** for manual setup. Operators should consult [GitHub App setup](docs/security/github-app.md).
+
+## Local deployment workflows
+
 Open [Projects](http://127.0.0.1:3100/projects), sign in and choose **Connect computer** in a project to run a trusted local repository. The [local agent guide](docs/development/local-agent.md) covers pairing, deploying main and develop, checking health and stopping containers.
 
 For the two-container college demo run `.\scripts\demo-pair.ps1` and open the printed preview.json in [Local branches](http://127.0.0.1:3100/local). See the [walkthrough and local sharing guide](docs/development/college-demo.md), [report and diagrams](docs/development/college-report.md) and [offline presentation](docs/development/college-slides.html). This operator-only path uses real Docker containers for trusted local Git repositories. It is separate from the web import rehearsal and hosted sites.
@@ -50,3 +67,15 @@ Start with [project status](docs/PROJECT_STATUS.md), [Windows setup](docs/develo
 - [Design system](docs/development/design-system.md), [API contract](docs/api/README.md), [identity flow](docs/security/authentication.md), [threat model](docs/security/threat-model.md), [release checklist](docs/operations/release.md)
 
 See the [graduation demo and hosting plan](docs/development/graduation-plan.md) for the two example repositories and local walkthrough.
+
+## Community and security
+
+- [Contributing](CONTRIBUTING.md)
+- [Community standards](CODE_OF_CONDUCT.md)
+- [Security reporting](SECURITY.md)
+- [Public readiness roadmap](docs/community-roadmap.md)
+- [Engineering verification history](docs/PROJECT_STATUS.md)
+
+## Licensing
+
+A repository license is pending maintainer review. Public visibility alone does not grant permission to redistribute or reuse the code.
