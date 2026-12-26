@@ -1,5 +1,13 @@
 # Changelog
 
+## EKS dev deployment, teardown, and local verification - 2026-12-26
+
+- Fixed EKS container and deploy issues: copied `ecr_agent.py` and switched to numeric UID `10002:10002` in `apps/builder/Dockerfile`; added explicit `runAsUser`/`runAsGroup` and `t3.medium`-sized CPU requests across `infrastructure/k8s/*.yaml`; aligned `cloudpilot-ingress` port to `80`; added `timeoutSeconds: 10` and `grep -q pong` to the worker Celery readiness probe; updated `scripts/deploy-eks.sh` for `AWS_PROFILE=cloudpilot`, explicit `--context`, safe `.env` parsing, dirty-tree immutable tags, and full rollout waits.
+- Added least-privilege Terraform SG ingress rules (`network.tf`) allowing TCP `5432` (RDS) and `6379` (Redis TLS) from the EKS cluster security group, applied after saved-plan review.
+- Deployed immutable tag `1360678-20261226144835` to `cloudpilot-dev` (`us-east-1`): migration Job completed, all 4 deployments running (`0` restarts), Classic ELB verified HTTP `200` on `/`, `/dashboard`, and `/api/ready` (`postgres: true`, `redis: true`).
+- After explicit approval, released the Classic ELB, removed the 3 ECR images, and destroyed all 40 Terraform-managed `dev-eks` resources (`terraform state list` empty).
+- Rebuilt local Compose stack (all 5 services healthy) and verified 150/150 disposable API tests (89.45% coverage) plus Python/web static checks and unit tests. Signed-in desktop/mobile browser rehearsal check remains pending.
+
 ## Campus Seats dashboard - 2026-12-26
 
 Added Campus Seats branch health, preview links and develop-only rebuild controls to Projects.

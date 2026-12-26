@@ -10,6 +10,8 @@ spec:
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
       containers:
         - name: migrate
           image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/cloudpilot-api:GIT_SHA

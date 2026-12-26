@@ -13,6 +13,7 @@ COPY --from=dependencies /srv/api/.venv /srv/api/.venv
 ENV PATH="/srv/api/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN useradd --create-home --uid 10002 builder
 WORKDIR /srv/builder
+COPY apps/builder/ecr_agent.py ./ecr_agent.py
 COPY apps/builder/builder.py ./builder.py
-USER builder
+USER 10002:10002
 CMD ["uvicorn", "builder:app", "--host", "0.0.0.0", "--port", "8090", "--no-access-log"]

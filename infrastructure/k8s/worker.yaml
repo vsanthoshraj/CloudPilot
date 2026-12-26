@@ -16,6 +16,8 @@ spec:
       serviceAccountName: cloudpilot-control-plane
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
       containers:
         - name: worker
           image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/cloudpilot-api:GIT_SHA
@@ -47,13 +49,14 @@ spec:
               value: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
           resources:
             requests:
-              cpu: "250m"
+              cpu: "150m"
               memory: "256Mi"
             limits:
               cpu: "1000m"
               memory: "512Mi"
           readinessProbe:
             exec:
-              command: ["sh", "-c", "celery -A worker:app inspect ping -d celery@$HOSTNAME --timeout=4"]
+              command: ["sh", "-c", "celery -A worker:app inspect ping -d celery@$HOSTNAME --timeout=4 | grep -q pong"]
             initialDelaySeconds: 15
             periodSeconds: 30
+            timeoutSeconds: 10
